@@ -43,11 +43,11 @@ export default function App() {
   entriesRef.current = entries;
 
   const [inspectId, setInspectId] = useState<string | null>(null);
-  const [mode, setMode] = useState<'clean' | 'download'>(() =>
+  const [mode, setMode] = useState<'clean' | 'download' | 'frames'>(() =>
     typeof window !== 'undefined' && window.location.hash === '#baixar' ? 'download' : 'clean',
   );
   const [trimId, setTrimId] = useState<string | null>(null);
-  const [frameId, setFrameId] = useState<string | null>(null);
+  const [frameFile, setFrameFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [precise, setPrecise] = useState(false);
   const [engineLoading, setEngineLoading] = useState(false);
@@ -234,7 +234,6 @@ export default function App() {
   );
 
   const inspectEntry = useMemo(() => entries.find((e) => e.id === inspectId) || null, [entries, inspectId]);
-  const frameEntry = entries.find((entry) => entry.id === frameId);
   const trimEntry = useMemo(() => entries.find((e) => e.id === trimId) || null, [entries, trimId]);
 
   const stats = useMemo(() => {
@@ -339,10 +338,20 @@ export default function App() {
             >
               <IconLink /> Baixar vídeo / foto de redes
             </button>
+            <button role="tab" aria-selected={mode === 'frames'} className={mode === 'frames' ? 'on' : ''}
+              onClick={() => setMode('frames')}>
+              <IconEye /> Extrair foto do vídeo
+            </button>
           </div>
 
           {mode === 'download' ? (
             <Downloader />
+          ) : mode === 'frames' ? (
+            <DropZone videoOnly onFiles={(files) => {
+              const file = files.find((item) => item.type.startsWith('video/') || kindOf(item) === 'video');
+              if (file) setFrameFile(file);
+              else toast('Escolha um arquivo de vídeo.', true);
+            }} />
           ) : (
             <>
               <DropZone onFiles={addFiles} />
@@ -404,7 +413,7 @@ export default function App() {
                   onTrim={(id) => {
                     setTrimId(id);
                   }}
-                  onFrames={setFrameId}
+                  onFrames={setFrameFile}
                   onDownload={downloadOne}
                   onRemove={remove}
                   onRetry={(id) => {
@@ -437,7 +446,7 @@ export default function App() {
       <Footer />
 
       <MetaModal entry={inspectEntry} onClose={() => setInspectId(null)} />
-      {frameEntry && <FrameModal key={frameEntry.id} file={frameEntry.file} onClose={() => setFrameId(null)} />}
+      {frameFile && <FrameModal file={frameFile} onClose={() => setFrameFile(null)} />}
       <TrimModal entry={trimEntry} onClose={() => setTrimId(null)} onApply={applyTrim} onClear={clearTrim} />
 
       <div aria-live="polite">

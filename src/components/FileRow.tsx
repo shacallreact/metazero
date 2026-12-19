@@ -8,7 +8,7 @@ interface Props {
   onToggle: (id: string) => void;
   onInspect: (id: string) => void;
   onTrim: (id: string) => void;
-  onFrames: (id: string) => void;
+  onFrames: (file: File) => void;
   onDownload: (id: string) => void;
   onRemove: (id: string) => void;
   onRetry: (id: string) => void;
@@ -80,7 +80,7 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
           </button>
         )}
         {isVideo && (
-          <button type="button" className="btn sm ghost" onClick={() => onFrames(entry.id)}>
+          <button type="button" className="btn sm ghost" onClick={() => onFrames(entry.file)}>
             Extrair quadro
           </button>
         )}

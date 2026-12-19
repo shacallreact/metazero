@@ -3,9 +3,10 @@ import { IconUpload, IconLock } from './Icons';
 
 interface Props {
   onFiles: (files: File[]) => void;
+  videoOnly?: boolean;
 }
 
-export default function DropZone({ onFiles }: Props) {
+export default function DropZone({ onFiles, videoOnly = false }: Props) {
   const [drag, setDrag] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const depth = useRef(0);
@@ -47,11 +48,11 @@ export default function DropZone({ onFiles }: Props) {
         <div className="icon">
           <IconUpload size={26} />
         </div>
-        <h2>Arraste e solte os seus arquivos aqui</h2>
+        <h2>{videoOnly ? 'Escolher vídeo para extrair uma foto' : 'Arraste e solte os seus arquivos aqui'}</h2>
         <p>
           ou clique para procurar · <span style={{ color: 'var(--accent)' }}>100% privado, sem upload</span>
         </p>
-        <div className="formats">JPEG · PNG · WebP · HEIC · TIFF · PDF · MP4 · MOV · AVI · MKV</div>
+        <div className="formats">{videoOnly ? 'Arraste um vídeo aqui ou clique para escolher' : 'JPEG · PNG · WebP · HEIC · TIFF · PDF · MP4 · MOV · AVI · MKV'}</div>
         <div style={{ marginTop: 18 }}>
           <span className="pill">
             <IconLock /> processado no seu navegador
@@ -61,8 +62,8 @@ export default function DropZone({ onFiles }: Props) {
           ref={inputRef}
           className="sr-only"
           type="file"
-          multiple
-          accept="image/*,.heic,.heif,.tif,.tiff,.pdf,video/*,.mkv,.avi,.mov"
+          multiple={!videoOnly}
+          accept={videoOnly ? 'video/*,.mkv,.avi,.mov' : 'image/*,.heic,.heif,.tif,.tiff,.pdf,video/*,.mkv,.avi,.mov'}
           onChange={(e) => {
             const files = Array.from(e.target.files || []);
             if (files.length) onFiles(files);
