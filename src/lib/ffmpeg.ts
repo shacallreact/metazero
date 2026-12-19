@@ -1,6 +1,6 @@
 // Wrapper do ffmpeg.wasm: carrega o core uma vez e expoe limpeza/corte de video.
 import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { extOf } from './bytes';
+import { extOf, uid } from './bytes';
 import type { CropRect } from './types';
 
 let instance: FFmpeg | null = null;
@@ -110,6 +110,23 @@ export async function processVideo(
   } finally {
     onFfmpegProgress(null);
     await ff.deleteFile(inputName).catch(() => {});
+    await ff.deleteFile(output).catch(() => {});
+  }
+}
+
+export async function extractVideoFrame(file: File, time: number): Promise<Blob> {
+  const ff = await getFfmpeg();
+  const id = uid();
+  const input = `frame-input-${id}`;
+  const output = `frame-output-${id}.png`;
+  try {
+    await ff.writeFile(input, new Uint8Array(await file.arrayBuffer()));
+    const status = await ff.exec(['-ss', time.toFixed(3), '-i', input, '-map', '0:v:0', '-frames:v', '1', '-c:v', 'png', output]);
+    if (status !== 0) throw new Error('Não foi possível decodificar o quadro.');
+    const data = await ff.readFile(output) as Uint8Array;
+    return new Blob([data as unknown as BlobPart], { type: 'image/png' });
+  } finally {
+    await ff.deleteFile(input).catch(() => {});
     await ff.deleteFile(output).catch(() => {});
   }
 }

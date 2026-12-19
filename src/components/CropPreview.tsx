@@ -126,6 +126,17 @@ export default function CropPreview({ size, crop, onChange, children }: Props) {
               aria-pressed={value === ratio} onClick={() => choose(value)}>{value}</button>
           ))}
         </div>
+        <label className="slider-row" style={{ width: '100%' }}>
+          <span>Remover só o topo</span>
+          <input type="range" min={0} max={bounds.height - 2} step={2}
+            value={rect.x === 0 && rect.width === bounds.width && rect.y + rect.height === bounds.height ? rect.y : 0}
+            onChange={(event) => {
+              const top = Number(event.currentTarget.value);
+              setRatio('Livre');
+              commit({ x: 0, y: top, width: bounds.width, height: bounds.height - top });
+            }} />
+          <span className="val">{rect.x === 0 && rect.width === bounds.width && rect.y + rect.height === bounds.height ? rect.y : 0} px</span>
+        </label>
         <div className="crop-dimensions">
           <label>Largura <input type="number" min={2} max={bounds.width} step={2}
             key={`w:${rect.width}`} defaultValue={rect.width}
