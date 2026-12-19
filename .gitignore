@@ -1,0 +1,6 @@
+node_modules
+dist
+.test-fixtures
+public/ffmpeg
+*.local
+.DS_Store

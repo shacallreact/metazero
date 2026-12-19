@@ -1,0 +1,96 @@
+import React, { useEffect, useState } from 'react';
+import type { Entry } from '../lib/types';
+import { formatBytes, formatTime } from '../lib/bytes';
+import { IconEye, IconScissors, IconDownload, IconTrash } from './Icons';
+
+interface Props {
+  entry: Entry;
+  onToggle: (id: string) => void;
+  onInspect: (id: string) => void;
+  onTrim: (id: string) => void;
+  onDownload: (id: string) => void;
+  onRemove: (id: string) => void;
+  onRetry: (id: string) => void;
+}
+
+const KIND_LABEL: Record<string, string> = { image: 'IMG', pdf: 'PDF', video: 'VID', other: 'ARQ' };
+
+export default function FileRow({ entry, onToggle, onInspect, onTrim, onDownload, onRemove, onRetry }: Props) {
+  const [thumb, setThumb] = useState<string | null>(null);
+  const isImage = entry.kind === 'image';
+  const isVideo = entry.kind === 'video';
+
+  useEffect(() => {
+    if (!isImage) return;
+    const url = URL.createObjectURL(entry.file);
+    setThumb(url);
+    return () => URL.revokeObjectURL(url);
+  }, [entry.file, isImage]);
+
+  const ext = entry.file.name.split('.').pop()?.toUpperCase() || 'FILE';
+  const trimmed = entry.trim && entry.trim.end > entry.trim.start;
+
+  return (
+    <div className="file-row">
+      <input
+        type="checkbox"
+        checked={entry.selected}
+        onChange={() => onToggle(entry.id)}
+        aria-label={`Selecionar ${entry.file.name}`}
+      />
+
+      <div className="thumb">
+        {isImage && thumb ? <img src={thumb} alt="" /> : KIND_LABEL[entry.kind] || 'ARQ'}
+      </div>
+
+      <div className="f-info">
+        <div className="f-name" title={entry.file.name}>
+          {entry.file.name}
+        </div>
+        <div className="f-meta">
+          <span>{formatBytes(entry.file.size)}</span>
+          <span>{ext}</span>
+          {trimmed && (
+            <span className="tag">corte {formatTime(entry.trim!.start)} → {formatTime(entry.trim!.end)}</span>
+          )}
+          {entry.status === 'done' && <span className="tag">limpo · {formatBytes(entry.result!.blob.size)}</span>}
+          {entry.status === 'error' && <span className="bad">{entry.error || 'falhou'}</span>}
+          {entry.status === 'working' && <span>processando… {Math.round(entry.progress * 100)}%</span>}
+        </div>
+        {entry.status === 'working' && (
+          <div className="progress">
+            <i style={{ width: `${Math.max(4, Math.round(entry.progress * 100))}%` }} />
+          </div>
+        )}
+      </div>
+
+      <div className="f-actions">
+        <button className="btn sm ghost" onClick={() => onInspect(entry.id)} title="Ver metadados encontrados">
+          <IconEye /> Metadados
+        </button>
+        {isVideo && (
+          <button
+            className={`btn sm${trimmed ? ' primary' : ' ghost'}`}
+            onClick={() => onTrim(entry.id)}
+            title="Cortar trecho do vídeo (ex.: remover marca d'água)"
+          >
+            <IconScissors /> {trimmed ? 'Corte ajustado' : 'Cortar'}
+          </button>
+        )}
+        {entry.status === 'done' && (
+          <button className="btn sm primary" onClick={() => onDownload(entry.id)} title={`Baixar ${entry.result!.name}`}>
+            <IconDownload /> Baixar
+          </button>
+        )}
+        {entry.status === 'error' && (
+          <button className="btn sm" onClick={() => onRetry(entry.id)}>
+            Tentar de novo
+          </button>
+        )}
+        <button className="btn sm danger" onClick={() => onRemove(entry.id)} title="Remover da lista">
+          <IconTrash />
+        </button>
+      </div>
+    </div>
+  );
+}

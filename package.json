@@ -1,0 +1,32 @@
+{
+  "name": "metadadoss",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Limpeza local de metadados (EXIF/XMP/PDF/video) + corte de video 100% no navegador",
+  "scripts": {
+    "postinstall": "node scripts/copy-ffmpeg.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@ffmpeg/core": "0.12.6",
+    "@ffmpeg/ffmpeg": "0.12.10",
+    "@ffmpeg/util": "0.12.1",
+    "exifr": "^7.1.3",
+    "heic2any": "^0.0.4",
+    "jszip": "^3.10.1",
+    "pdf-lib": "^1.17.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}
