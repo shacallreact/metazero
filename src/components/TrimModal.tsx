@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { Entry } from '../lib/types';
+import { useEffect, useRef, useState } from 'react';
+import type { CropRect, Entry, TrimRange } from '../lib/types';
+import CropPreview, { type VideoSize } from './CropPreview';
 import { formatTime } from '../lib/bytes';
 import { probeDuration } from '../lib/meta';
 import { IconX, IconScissors } from './Icons';
@@ -7,7 +8,7 @@ import { IconX, IconScissors } from './Icons';
 interface Props {
   entry: Entry | null;
   onClose: () => void;
-  onApply: (id: string, range: { start: number; end: number }) => void;
+  onApply: (id: string, range: TrimRange) => void;
   onClear: (id: string) => void;
 }
 
@@ -17,6 +18,9 @@ export default function TrimModal({ entry, onClose, onApply, onClear }: Props) {
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [size, setSize] = useState<VideoSize | null>(null);
+  const [crop, setCrop] = useState<CropRect | null>(null);
+  const [showCrop, setShowCrop] = useState(false);
 
   useEffect(() => {
     if (!entry) return;
@@ -24,6 +28,9 @@ export default function TrimModal({ entry, onClose, onApply, onClear }: Props) {
     const u = URL.createObjectURL(entry.file);
     setUrl(u);
     setDuration(0);
+    setSize(null);
+    setCrop(entry.trim?.crop ?? null);
+    setShowCrop(Boolean(entry.trim?.crop));
     probeDuration(entry.file).then((d) => {
       if (!alive || !d) return;
       setDuration(d);
@@ -93,6 +100,21 @@ export default function TrimModal({ entry, onClose, onApply, onClear }: Props) {
   const rangeValid = end > start + 0.01 && duration > 0;
   const cutLen = Math.max(0, end - start);
 
+  const video = url && (
+    <video ref={videoRef} className="trim-video" src={url}
+      controls={!showCrop} playsInline preload="metadata"
+      onLoadedMetadata={(event) => {
+        const { duration: seconds, videoWidth, videoHeight } = event.currentTarget;
+        if (videoWidth >= 2 && videoHeight >= 2) setSize({ width: videoWidth, height: videoHeight });
+        if (Number.isFinite(seconds) && seconds > 0 && duration === 0) {
+          setDuration(seconds);
+          setStart(Math.min(entry.trim?.start ?? 0, seconds));
+          setEnd(Math.min(entry.trim?.end ?? seconds, seconds));
+        }
+      }}
+    />
+  );
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
@@ -105,23 +127,11 @@ export default function TrimModal({ entry, onClose, onApply, onClear }: Props) {
         </div>
 
         <div className="modal-body">
-          {url && (
-            <video
-              ref={videoRef}
-              className="trim-video"
-              src={url}
-              controls
-              playsInline
-              preload="metadata"
-              onLoadedMetadata={(e) => {
-                const d = (e.target as HTMLVideoElement).duration;
-                if (Number.isFinite(d) && d > 0 && duration === 0) {
-                  setDuration(d);
-                  if (!entry.trim) setEnd(d);
-                }
-              }}
-            />
-          )}
+          <button type="button" className="btn sm ghost crop-toggle" disabled={!size}
+            aria-pressed={showCrop} onClick={() => setShowCrop(!showCrop)}>
+            {showCrop ? 'Mostrar vídeo inteiro' : 'Recortar enquadramento'}
+          </button>
+          {showCrop && size ? <CropPreview size={size} crop={crop} onChange={setCrop}>{video}</CropPreview> : video}
 
           {duration > 0 ? (
             <>
@@ -188,8 +198,8 @@ export default function TrimModal({ entry, onClose, onApply, onClear }: Props) {
               </div>
 
               <div className="banner" style={{ borderColor: 'var(--line)', background: 'rgba(255,255,255,0.02)', color: 'var(--muted)' }}>
-                O corte usa remux (stream copy) por padrão — rápido e sem perda de qualidade. O corte cai no
-                keyframe mais próximo. Para corte exato no frame, ative o modo preciso ao aplicar.
+                {crop ? 'O novo enquadramento será aplicado ao exportar o vídeo. Isso exige recodificação.'
+                  : 'O corte de duração usa stream copy por padrão. Ative o modo preciso para cortar no frame exato.'}
               </div>
             </>
           ) : (
@@ -217,7 +227,7 @@ export default function TrimModal({ entry, onClose, onApply, onClear }: Props) {
             className="btn primary"
             disabled={!rangeValid}
             onClick={() => {
-              onApply(entry.id, { start, end });
+              onApply(entry.id, { start, end, crop });
               onClose();
             }}
           >

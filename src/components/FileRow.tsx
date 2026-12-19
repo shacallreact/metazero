@@ -53,6 +53,7 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onDownload
           {trimmed && (
             <span className="tag">corte {formatTime(entry.trim!.start)} → {formatTime(entry.trim!.end)}</span>
           )}
+          {entry.trim?.crop && <span className="tag">{entry.trim.crop.width} × {entry.trim.crop.height} px</span>}
           {entry.status === 'done' && <span className="tag">limpo · {formatBytes(entry.result!.blob.size)}</span>}
           {entry.status === 'error' && <span className="bad">{entry.error || 'falhou'}</span>}
           {entry.status === 'working' && <span>processando… {Math.round(entry.progress * 100)}%</span>}

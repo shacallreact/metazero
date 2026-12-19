@@ -11,7 +11,7 @@ import { canProcess, kindOf, processFile, type Kind } from './lib/pipeline';
 import { readImageMeta, readPdfMeta, readVideoMeta, type MetaRow } from './lib/meta';
 import { getFfmpeg, isFfmpegReady } from './lib/ffmpeg';
 import { downloadBlob, formatBytes, uid } from './lib/bytes';
-import type { Entry, Toast } from './lib/types';
+import type { Entry, Toast, TrimRange } from './lib/types';
 
 function nowIso() {
   return new Date().toISOString();
@@ -217,8 +217,8 @@ export default function App() {
   }, [toast]);
 
   const applyTrim = useCallback(
-    (id: string, range: { start: number; end: number }) => {
-      patch(id, { trim: range });
+    (id: string, range: TrimRange) => {
+      patch(id, { trim: range, result: undefined, status: 'idle', progress: 0, selected: true, metaAfter: null, error: undefined });
       toast('Corte definido — clique em “Limpar selecionados” para aplicar');
     },
     [patch, toast],
@@ -226,7 +226,7 @@ export default function App() {
 
   const clearTrim = useCallback(
     (id: string) => {
-      patch(id, { trim: null });
+      patch(id, { trim: null, result: undefined, status: 'idle', progress: 0, selected: true, metaAfter: null, error: undefined });
     },
     [patch],
   );

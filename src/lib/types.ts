@@ -1,9 +1,17 @@
 import type { Kind } from './pipeline';
 import type { MetaRow } from './meta';
 
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface TrimRange {
   start: number;
   end: number;
+  crop?: CropRect | null;
 }
 
 export interface Entry {

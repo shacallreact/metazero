@@ -3,6 +3,7 @@ import { baseOf, extOf } from './bytes';
 import { stripGif, stripJpeg, stripMp4, stripPng, stripWebp } from './strip';
 import { cleanPdf } from './pdf';
 import { processVideo, type VideoJob } from './ffmpeg';
+import type { TrimRange } from './types';
 
 export type Kind = 'image' | 'pdf' | 'video' | 'other';
 
@@ -64,7 +65,7 @@ export interface ProcessResult {
 
 export async function processFile(
   file: File,
-  opts: { trim?: { start: number; end: number } | null; precise?: boolean; onProgress?: (p: number) => void } = {},
+  opts: { trim?: TrimRange | null; precise?: boolean; onProgress?: (p: number) => void } = {},
 ): Promise<ProcessResult> {
   const kind = kindOf(file);
   const ext = extOf(file.name);
@@ -80,6 +81,7 @@ export async function processFile(
       start: opts.trim?.start ?? null,
       end: opts.trim?.end ?? null,
       precise: opts.precise,
+      crop: opts.trim?.crop,
     };
     const blob = await processVideo(file, job, opts.onProgress);
     const newExt = blob.type === 'video/webm' ? 'webm' : 'mp4';
@@ -99,7 +101,7 @@ export async function processFile(
     return {
       blob: finalBlob,
       name: `${base}-limpo.${newExt}`,
-      note: opts.trim ? 'remux + corte' : 'remux sem metadados',
+      note: job.crop ? 'vídeo reenquadrado' : opts.trim ? 'corte sem metadados' : 'remux sem metadados',
     };
   }
 

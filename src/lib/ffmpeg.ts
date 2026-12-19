@@ -1,6 +1,7 @@
 // Wrapper do ffmpeg.wasm: carrega o core uma vez e expoe limpeza/corte de video.
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { extOf } from './bytes';
+import type { CropRect } from './types';
 
 let instance: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
@@ -47,6 +48,7 @@ export interface VideoJob {
   end?: number | null;
   /** Reencode exato em vez de stream copy (mais lento, corte no frame exato). */
   precise?: boolean;
+  crop?: CropRect | null;
 }
 
 function outName(inputName: string): string {
@@ -64,12 +66,12 @@ export async function processVideo(
   const ff = await getFfmpeg();
   const ext = extOf(file.name);
   const inputName = `in.${ext || 'mp4'}`;
-  const output = outName(file.name);
+  const hasTrim = job.start != null && job.end != null && job.end > job.start;
+  const reencode = Boolean(job.crop || (job.precise && hasTrim));
+  const output = reencode ? 'out.mp4' : outName(file.name);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   await ff.writeFile(inputName, bytes);
-
-  const hasTrim = job.start != null && job.end != null && job.end > job.start;
   const args: string[] = [];
 
   if (hasTrim) {
@@ -83,7 +85,12 @@ export async function processVideo(
   args.push('-metadata', 'title=', '-metadata', 'author=', '-metadata', 'comment=', '-metadata', 'description=');
   args.push('-fflags', '+bitexact', '-flags:v', '+bitexact', '-flags:a', '+bitexact');
 
-  if (job.precise && hasTrim) {
+  if (job.crop) {
+    const { width, height, x, y } = job.crop;
+    args.push('-vf', `crop=${width}:${height}:${x}:${y}`);
+  }
+
+  if (reencode) {
     args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p');
     args.push('-c:a', 'aac', '-b:a', '160k');
   } else {
@@ -95,17 +102,16 @@ export async function processVideo(
 
   onFfmpegProgress(onProgress || null);
   try {
-    await ff.exec(args);
+    const status = await ff.exec(args);
+    if (status !== 0) throw new Error('O FFmpeg não conseguiu exportar o vídeo.');
+    const data = (await ff.readFile(output)) as Uint8Array;
+    const mime = output.endsWith('.webm') ? 'video/webm' : 'video/mp4';
+    return new Blob([data as unknown as BlobPart], { type: mime });
   } finally {
     onFfmpegProgress(null);
+    await ff.deleteFile(inputName).catch(() => {});
+    await ff.deleteFile(output).catch(() => {});
   }
-
-  const data = (await ff.readFile(output)) as Uint8Array;
-  await ff.deleteFile(inputName).catch(() => {});
-  await ff.deleteFile(output).catch(() => {});
-
-  const mime = output.endsWith('.webm') ? 'video/webm' : 'video/mp4';
-  return new Blob([data as unknown as BlobPart], { type: mime });
 }
 
 export async function isFfmpegReady(): Promise<boolean> {
