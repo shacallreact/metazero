@@ -8,6 +8,7 @@ interface Props {
   onToggle: (id: string) => void;
   onInspect: (id: string) => void;
   onTrim: (id: string) => void;
+  onFrames: (id: string) => void;
   onDownload: (id: string) => void;
   onRemove: (id: string) => void;
   onRetry: (id: string) => void;
@@ -15,7 +16,7 @@ interface Props {
 
 const KIND_LABEL: Record<string, string> = { image: 'IMG', pdf: 'PDF', video: 'VID', other: 'ARQ' };
 
-export default function FileRow({ entry, onToggle, onInspect, onTrim, onDownload, onRemove, onRetry }: Props) {
+export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, onDownload, onRemove, onRetry }: Props) {
   const [thumb, setThumb] = useState<string | null>(null);
   const isImage = entry.kind === 'image';
   const isVideo = entry.kind === 'video';
@@ -76,6 +77,11 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onDownload
             title="Cortar trecho do vídeo (ex.: remover marca d'água)"
           >
             <IconScissors /> {trimmed ? 'Corte ajustado' : 'Cortar'}
+          </button>
+        )}
+        {isVideo && (
+          <button type="button" className="btn sm ghost" onClick={() => onFrames(entry.id)}>
+            Extrair quadro
           </button>
         )}
         {entry.status === 'done' && (

@@ -4,6 +4,7 @@ import DropZone from './components/DropZone';
 import FileRow from './components/FileRow';
 import MetaModal from './components/MetaModal';
 import TrimModal from './components/TrimModal';
+import FrameModal from './components/FrameModal';
 import Downloader from './components/Downloader';
 import { Faq, Footer, PrivacyTips, Steps, WhatWeRemove } from './components/Sections';
 import { IconShield, IconZip, IconTrash, IconEye, IconLink, IconDownload } from './components/Icons';
@@ -46,6 +47,7 @@ export default function App() {
     typeof window !== 'undefined' && window.location.hash === '#baixar' ? 'download' : 'clean',
   );
   const [trimId, setTrimId] = useState<string | null>(null);
+  const [frameId, setFrameId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [precise, setPrecise] = useState(false);
   const [engineLoading, setEngineLoading] = useState(false);
@@ -232,6 +234,7 @@ export default function App() {
   );
 
   const inspectEntry = useMemo(() => entries.find((e) => e.id === inspectId) || null, [entries, inspectId]);
+  const frameEntry = entries.find((entry) => entry.id === frameId);
   const trimEntry = useMemo(() => entries.find((e) => e.id === trimId) || null, [entries, trimId]);
 
   const stats = useMemo(() => {
@@ -401,6 +404,7 @@ export default function App() {
                   onTrim={(id) => {
                     setTrimId(id);
                   }}
+                  onFrames={setFrameId}
                   onDownload={downloadOne}
                   onRemove={remove}
                   onRetry={(id) => {
@@ -433,6 +437,7 @@ export default function App() {
       <Footer />
 
       <MetaModal entry={inspectEntry} onClose={() => setInspectId(null)} />
+      {frameEntry && <FrameModal key={frameEntry.id} file={frameEntry.file} onClose={() => setFrameId(null)} />}
       <TrimModal entry={trimEntry} onClose={() => setTrimId(null)} onApply={applyTrim} onClear={clearTrim} />
 
       <div aria-live="polite">
