@@ -62,3 +62,34 @@ export const IconLock = (p: { size?: number }) => (
     <path d="M8 10V7.5a4 4 0 0 1 8 0V10" />
   </svg>
 );
+
+export const IconLink = (p: { size?: number }) => (
+  <svg width={p.size ?? 16} height={p.size ?? 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2" />
+    <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" />
+  </svg>
+);
+
+export const IconVideo = (p: { size?: number }) => (
+  <svg width={p.size ?? 15} height={p.size ?? 15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="6" width="12" height="12" rx="2.5" />
+    <path d="M15 10.5l5-3v9l-5-3z" />
+  </svg>
+);
+
+export const IconPhoto = (p: { size?: number }) => (
+  <svg width={p.size ?? 15} height={p.size ?? 15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <circle cx="8.5" cy="9.5" r="1.6" />
+    <path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5" />
+  </svg>
+);
+
+export const IconAudio = (p: { size?: number }) => (
+  <svg width={p.size ?? 15} height={p.size ?? 15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 18V6l10-2v12" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="16.5" cy="16" r="2.5" />
+  </svg>
+);
+

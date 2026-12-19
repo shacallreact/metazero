@@ -22,6 +22,14 @@ Nenhum arquivo é enviado a servidor: leitura, limpeza, corte e ZIP acontecem no
 - **Lote + ZIP**: selecione vários arquivos, limpe tudo de uma vez (Ctrl/Cmd+Enter), baixe individualmente
   ou tudo em um ZIP.
 - **Inspeção**: veja EXIF/GPS/XMP/IPTC/PDF/átomos do MP4 antes de limpar e compare com o resultado depois.
+- **Baixar de redes** (aba separada): cole um link do **YouTube, TikTok, Pinterest, Instagram**, X/Twitter, Facebook
+  ou qualquer site suportado pelo `yt-dlp`. Lista vídeos (qualidade até 4K quando o `ffmpeg` está disponível),
+  áudio M4A, fotos e carrosséis; baixe item por item ou “Baixar todos”.
+  - **Já sai limpo**: antes de entregar, o servidor remove metadados de cada arquivo — EXIF/XMP/GPS em
+    JPEG/PNG/WebP/GIF e `udta`/`meta`/`uuid`/XMP + datas de criação/modificação (zeradas em `mvhd`/`tkhd`/`mdhd`)
+    nos contêineres MP4/M4A/MOV, com correção de `stco`/`co64`.
+  - Roda numa API local (Express na porta 8787) com `yt-dlp` e `ffmpeg`; links de download são tokens HMAC
+    assinados que expiram em 30 min.
 
 ## Rodar
 
@@ -29,10 +37,25 @@ Requer Node 18+.
 
 ```bash
 npm install      # roda o postinstall e copia o core do ffmpeg para public/ffmpeg
-npm run dev      # http://localhost:5173
+npm run setup:ytdlp   # baixa o binário do yt-dlp para bin/ (uma vez)
+npm run dev      # http://localhost:5173 + API em http://localhost:8787
 npm run build    # gera dist/ (com dist/ffmpeg)
 npm run preview
 ```
+
+`npm run dev` sobe o site (Vite 5173) e a API de download (Express 8787) juntos; o Vite faz proxy de `/api`
+para a API. A limpeza de metadados funciona sem a API.
+
+### Downloader de redes
+
+- `npm run setup:ytdlp` baixa o `yt-dlp` (Windows: `bin/yt-dlp.exe`; Linux/macOS: `bin/yt-dlp`). Use
+  `npm run setup:ytdlp:force` para forçar atualização.
+- O `ffmpeg` do sistema é detectado no `PATH` (usado para juntar áudio+vídeo em qualidade máxima e extrair áudio).
+  Sem ele, o downloader usa a melhor faixa progressiva disponível.
+- **Instagram / conteúdo com login**: exporte cookies do navegador para `cookies.txt` e defina a variável
+  `YTDLP_COOKIES` com o caminho antes de rodar `npm run dev` (Windows: `set YTDLP_COOKIES=C:\caminho\cookies.txt`).
+- Endpoints: `GET /api/health`, `POST /api/resolve` (`{ "url": "..." }`), `GET /api/dl?t=<token>`.
+  Pins do Pinterest e posts do Instagram têm fallback de leitura direta da página (imagem/carrossel).
 
 O `postinstall` (`scripts/copy-ffmpeg.mjs`) copia `@ffmpeg/core/dist/esm/ffmpeg-core.js` e
 `ffmpeg-core.wasm` (~30 MB) para `public/ffmpeg/`. Se você apagar `public/ffmpeg`, rode
@@ -54,12 +77,13 @@ O `postinstall` (`scripts/copy-ffmpeg.mjs`) copia `@ffmpeg/core/dist/esm/ffmpeg-
 
 ```
 src/
-  App.tsx                 orquestra fila, lote, ZIP, modais e toasts
+  App.tsx                 orquestra fila, lote, ZIP, modais, toasts e aba limpar/baixar
   components/
     DropZone.tsx          arrastar/soltar + input
     FileRow.tsx           cartão de cada arquivo
     MetaModal.tsx         visualizador de metadados (antes/depois)
     TrimModal.tsx         corte de vídeo com timeline, sliders e preview
+    Downloader.tsx        UI de baixar de redes (link, plataformas, resultados, progresso)
     Sections.tsx          como funciona, o que removemos, dicas, FAQ, rodapé
     Icons.tsx             ícones SVG
   lib/
@@ -68,6 +92,16 @@ src/
     ffmpeg.ts             wrapper do ffmpeg.wasm (carrega uma vez, processa, libera)
     meta.ts               leitura de metadados para exibição
     pipeline.ts           decide o caminho de limpeza por tipo de arquivo
+    downloader.ts         cliente da API de download (health, resolve, fetch com progresso)
     bytes.ts              utilitários (concat, u32, formatBytes, download)
     types.ts              tipos compartilhados
+server/
+  index.mjs               API Express: health, resolve, dl (tokens HMAC, auto-clean, proxy)
+  ytdlp.mjs               wrapper do yt-dlp (resolve, merge via ffmpeg, grab para temporário)
+  scrape.mjs              fallback de leitura direta da página (fotos/carrossel)
+  strip.mjs               limpeza de metadados no servidor (mesma lógica do cliente)
+  sign.mjs                assinatura/verificação HMAC de tokens de download
+scripts/
+  copy-ffmpeg.mjs         copia o core ESM do ffmpeg para public/ffmpeg
+  setup-ytdlp.mjs         baixa/atualiza o executável do yt-dlp para bin/
 ```

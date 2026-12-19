@@ -5,6 +5,13 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    // API local (yt-dlp) roda em server/index.mjs na porta 8787
+    proxy: {
+      '/api': {
+        target: `http://localhost:${process.env.MZ_API_PORT || 8787}`,
+        changeOrigin: true,
+      },
+    },
     // Necessario apenas para o core multi-thread. O core padrao (single thread) roda sem isso.
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin',

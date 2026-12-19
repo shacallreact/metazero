@@ -176,8 +176,20 @@ const FAQ = [
     a: 'Abra “Cortar” no arquivo de vídeo, ajuste o início e o fim do trecho que deve permanecer e aplique. O trecho descartado some do arquivo final — útil quando a marca d’água fica em uma faixa fixa (topo, rodapé ou primeiros/últimos segundos).',
   },
   {
+    q: 'Como funciona o downloader de YouTube, TikTok, Pinterest e Instagram?',
+    a: 'A aba “Baixar vídeo / foto de redes” conversa com uma API local (server/index.mjs) que usa o yt-dlp para achar o vídeo, a foto ou cada item de um carrossel, e o ffmpeg para juntar áudio+vídeo ou extrair áudio. O arquivo é baixado no seu próprio computador e já sai sem metadados. Rode npm run setup:ytdlp uma vez e depois npm run dev.',
+  },
+  {
+    q: 'Os arquivos baixados pelo downloader já vêm sem metadados?',
+    a: 'Sim. Antes de entregar, o servidor passa imagens por remoção de EXIF/XMP/GPS (JPEG, PNG, WebP, GIF), limpa o contêiner dos vídeos (remove udta, meta, uuid, XMP e zera as datas de criação/modificação em mvhd/tkhd/mdhd) e converte o que precisa. Você pode conferir depois jogando o arquivo na aba de limpeza.',
+  },
+  {
+    q: 'Preciso de cookies para Instagram ou vídeos com login?',
+    a: 'Posts públicos costumam funcionar sem nada. Se a plataforma pedir login/verificação, exporte os cookies do seu navegador para um arquivo cookies.txt e defina a variável YTDLP_COOKIES com o caminho antes de rodar npm run dev.',
+  },
+  {
     q: 'Funciona em celular e tablet?',
-    a: 'Sim, em navegadores modernos (Chrome, Edge, Firefox, Safari). Vídeos mais longos usam mais memória — em celulares, prefira arquivos menores.',
+    a: 'A limpeza de metadados sim, em navegadores modernos (Chrome, Edge, Firefox, Safari). Vídeos mais longos usam mais memória — em celulares, prefira arquivos menores. O downloader de redes usa o servidor local rodando no mesmo computador.',
   },
 ];
 

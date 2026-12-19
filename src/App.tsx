@@ -4,8 +4,9 @@ import DropZone from './components/DropZone';
 import FileRow from './components/FileRow';
 import MetaModal from './components/MetaModal';
 import TrimModal from './components/TrimModal';
+import Downloader from './components/Downloader';
 import { Faq, Footer, PrivacyTips, Steps, WhatWeRemove } from './components/Sections';
-import { IconShield, IconZip, IconTrash, IconDownload, IconEye } from './components/Icons';
+import { IconShield, IconZip, IconTrash, IconEye, IconLink, IconDownload } from './components/Icons';
 import { canProcess, kindOf, processFile, type Kind } from './lib/pipeline';
 import { readImageMeta, readPdfMeta, readVideoMeta, type MetaRow } from './lib/meta';
 import { getFfmpeg, isFfmpegReady } from './lib/ffmpeg';
@@ -41,6 +42,9 @@ export default function App() {
   entriesRef.current = entries;
 
   const [inspectId, setInspectId] = useState<string | null>(null);
+  const [mode, setMode] = useState<'clean' | 'download'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#baixar' ? 'download' : 'clean',
+  );
   const [trimId, setTrimId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [precise, setPrecise] = useState(false);
@@ -265,8 +269,21 @@ export default function App() {
             </span>
           </a>
           <nav className="nav">
+            <a
+              href="#top"
+              onClick={() => setMode('clean')}
+              style={mode === 'clean' ? { color: 'var(--text)' } : undefined}
+            >
+              Limpar metadados
+            </a>
+            <a
+              href="#baixar"
+              onClick={() => setMode('download')}
+              style={mode === 'download' ? { color: 'var(--text)' } : undefined}
+            >
+              Baixar de redes
+            </a>
             <a href="#how">Como funciona</a>
-            <a href="#remove">O que removemos</a>
             <a href="#faq">FAQ</a>
           </nav>
           <span className="pill" style={{ marginLeft: 'auto' }}>
@@ -289,7 +306,8 @@ export default function App() {
             <p className="lead">
               O MetaZero remove metadados ocultos — localização GPS, informações da câmera, autor, XMP, datas e
               muito mais — de forma instantânea e privada, direto no seu navegador. Processe em lote, baixe como ZIP
-              e corte trechos de vídeo para remover marcas d’água.
+              e corte trechos de vídeo para remover marcas d’água. Também baixa vídeos, fotos e carrosséis do
+              YouTube, TikTok, Pinterest e Instagram.
             </p>
             <div className="chips">
               <span className="chip">✓ <b>Sem upload</b> de arquivos</span>
@@ -297,13 +315,37 @@ export default function App() {
               <span className="chip">✓ Download em <b>ZIP</b></span>
               <span className="chip">✓ <b>Grátis</b> e sem conta</span>
               <span className="chip">✓ <b>Corte de vídeo</b> incluído</span>
+              <span className="chip">✓ <b>Downloader</b> de redes incluído</span>
             </div>
           </section>
 
-          <DropZone onFiles={addFiles} />
+          <div className="mode-tabs" role="tablist" aria-label="Modo de uso">
+            <button
+              role="tab"
+              aria-selected={mode === 'clean'}
+              className={mode === 'clean' ? 'on' : ''}
+              onClick={() => setMode('clean')}
+            >
+              <IconShield /> Limpar metadados
+            </button>
+            <button
+              role="tab"
+              aria-selected={mode === 'download'}
+              className={mode === 'download' ? 'on' : ''}
+              onClick={() => setMode('download')}
+            >
+              <IconLink /> Baixar vídeo / foto de redes
+            </button>
+          </div>
 
-          {entries.length > 0 && (
-            <section className="workspace" aria-label="Arquivos">
+          {mode === 'download' ? (
+            <Downloader />
+          ) : (
+            <>
+              <DropZone onFiles={addFiles} />
+
+              {entries.length > 0 && (
+                <section className="workspace" aria-label="Arquivos">
               <div className="ws-head">
                 <input
                   type="checkbox"
@@ -377,6 +419,8 @@ export default function App() {
               <span className="chip"><IconEye size={13} /> Inspecione os metadados antes de limpar</span>
               <span className="chip"><IconDownload size={13} /> Baixe um a um ou em ZIP</span>
             </div>
+          )}
+            </>
           )}
         </div>
 
