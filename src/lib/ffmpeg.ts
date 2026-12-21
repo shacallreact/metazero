@@ -1,7 +1,7 @@
 // Wrapper do ffmpeg.wasm: carrega o core uma vez e expoe limpeza/corte/crop/marca d'agua.
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { extOf, uid } from './bytes';
-import type { CropRect, WatermarkMark } from './types';
+import type { CropRect, EnhanceOpts, WatermarkMark } from './types';
 
 let instance: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
@@ -52,6 +52,8 @@ export interface VideoJob {
   crop?: CropRect | null;
   /** Regiões de marca d'água para reconstruir (delogo). */
   watermark?: WatermarkMark | null;
+  /** Upscale + nitidez + grão etc. ("anti-IA"). */
+  enhance?: EnhanceOpts | null;
 }
 
 function outName(inputName: string): string {
@@ -123,20 +125,61 @@ function blurGraph(
     const base = `base${i}`;
     const tmp = `tmp${i}`;
     const blurred = `blur${i}`;
-    const last = i === boxes.length - 1;
-    const out = last && !crop ? 'vout' : `v${i}`;
+    const out = `v${i}`;
     parts.push(`[${prev}]split=2[${base}][${tmp}]`);
     parts.push(`[${tmp}]crop=${b.w}:${b.h}:${b.x}:${b.y},boxblur=24:2[${blurred}]`);
     parts.push(`[${base}][${blurred}]overlay=${b.x}:${b.y}[${out}]`);
     prev = out;
   });
   let final = prev;
+  const last = `vb`;
   if (crop) {
     const { width, height, x, y } = crop;
-    parts.push(`[${final}]crop=${width}:${height}:${x}:${y}[vout]`);
-    final = 'vout';
+    parts.push(`[${final}]crop=${width}:${height}:${x}:${y}[${last}]`);
+  } else {
+    parts.push(`[${final}]null[${last}]`);
   }
+  final = last;
   return { graph: parts.join(';'), label: final };
+}
+
+/** Filtros de imagem para reduzir a cara de IA, respeitando os filtros disponíveis no core. */
+function enhanceChain(e: EnhanceOpts, available: Set<string>): string[] {
+  const out: string[] = [];
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  const up = e.upscale > 1.001 ? clamp(e.upscale, 1, 3) : 1;
+  if (up > 1.001 && available.has('scale')) {
+    out.push(`scale=trunc(iw*${up}/2)*2:trunc(ih*${up}/2)*2:flags=lanczos`);
+  }
+  if (e.denoise > 0.005 && available.has('hqdn3d')) {
+    const d = clamp(e.denoise, 0, 1);
+    const ls = (1 + d * 7).toFixed(2);
+    const cs = (1 + d * 5).toFixed(2);
+    const lt = (1 + d * 8).toFixed(2);
+    const ct = (1 + d * 6).toFixed(2);
+    out.push(`hqdn3d=${ls}:${cs}:${lt}:${ct}`);
+  }
+  if (e.sharpen > 0.005 && available.has('unsharp')) {
+    const a = clamp(e.sharpen, 0, 1.5).toFixed(2);
+    out.push(`unsharp=5:5:${a}:5:5:0.0`);
+  }
+  if ((Math.abs(e.contrast - 1) > 0.002 || Math.abs(e.saturation - 1) > 0.002) && available.has('eq')) {
+    const c = clamp(e.contrast, 0.85, 1.2).toFixed(3);
+    const s = clamp(e.saturation, 0.85, 1.2).toFixed(3);
+    out.push(`eq=contrast=${c}:saturation=${s}`);
+  }
+  if (Math.abs(e.warmth) > 0.002 && available.has('colorbalance')) {
+    const w = clamp(e.warmth, -0.1, 0.1);
+    const r = w.toFixed(3);
+    const b = (-w).toFixed(3);
+    const g = (w * 0.25).toFixed(3);
+    out.push(`colorbalance=rs=${r}:gs=${g}:bs=${b}`);
+  }
+  if (e.grain > 0.005 && available.has('noise')) {
+    const s = Math.round(clamp(e.grain, 0, 1) * 22);
+    if (s > 0) out.push(`noise=alls=${s}:allf=t+u`);
+  }
+  return out;
 }
 
 export async function processVideo(
@@ -149,8 +192,22 @@ export async function processVideo(
   const inputName = `in.${ext || 'mp4'}`;
   const hasTrim = job.start != null && job.end != null && job.end > job.start;
   const boxes = job.watermark && job.watermark.regions.length ? pixelBoxes(job.watermark) : [];
-  const useDelogo = boxes.length > 0 && (await filters(ff)).has('delogo');
-  const reencode = Boolean(job.crop || boxes.length || (job.precise && hasTrim));
+  const available = await filters(ff);
+  const useDelogo = boxes.length > 0 && available.has('delogo');
+  const enh = job.enhance
+    ? {
+        upscale: job.enhance.upscale > 1.001 ? Math.max(1, Math.min(3, job.enhance.upscale)) : 1,
+        sharpen: Math.max(0, job.enhance.sharpen),
+        denoise: Math.max(0, job.enhance.denoise),
+        grain: Math.max(0, job.enhance.grain),
+        contrast: job.enhance.contrast,
+        saturation: job.enhance.saturation,
+        warmth: job.enhance.warmth,
+      }
+    : null;
+  const enhFilters = enh ? enhanceChain(enh, available) : [];
+  const hasEnhance = enhFilters.length > 0;
+  const reencode = Boolean(job.crop || boxes.length || hasEnhance || (job.precise && hasTrim));
   const output = reencode ? 'out.mp4' : outName(file.name);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -170,10 +227,22 @@ export async function processVideo(
       const { width, height, x, y } = job.crop;
       vf.push(`crop=${width}:${height}:${x}:${y}`);
     }
+    if (hasEnhance) vf.push(...enhFilters);
 
     if (mode === 'blur') {
       const res = blurGraph(boxes, job.crop);
-      args.push('-filter_complex', res.graph, '-map', `[${res.label}]`, '-map', '0:a?');
+      if (hasEnhance) {
+        args.push(
+          '-filter_complex',
+          `${res.graph};[${res.label}]${enhFilters.join(',')}[vout]`,
+          '-map',
+          '[vout]',
+          '-map',
+          '0:a?',
+        );
+      } else {
+        args.push('-filter_complex', res.graph, '-map', `[${res.label}]`, '-map', '0:a?');
+      }
     } else if (vf.length) {
       args.push('-vf', vf.join(','));
       args.push('-map', '0:v:0', '-map', '0:a?');
@@ -187,7 +256,8 @@ export async function processVideo(
     args.push('-fflags', '+bitexact', '-flags:v', '+bitexact', '-flags:a', '+bitexact');
 
     if (reencode) {
-      args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', mode === 'none' ? '23' : '20', '-pix_fmt', 'yuv420p');
+      const crf = hasEnhance ? '18' : mode === 'none' ? '23' : '20';
+      args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf, '-pix_fmt', 'yuv420p');
       args.push('-c:a', 'aac', '-b:a', '160k');
     } else {
       args.push('-c', 'copy');

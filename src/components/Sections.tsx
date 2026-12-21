@@ -181,6 +181,10 @@ const FAQ = [
     a: 'Sim. Clique em “Marca d’água” no arquivo de vídeo e arraste um retângulo sobre o logo (ou use os atalhos de canto). O ffmpeg.wasm aplica o filtro delogo, que reconstrói a área usando os pixels ao redor — funciona melhor sobre paredes, céu e fundos lisos. Pode marcar várias regiões, combinar com o corte, e o vídeo resultante já sai sem metadados. Esse recurso faz reencode H.264 (CRF 20).',
   },
   {
+    q: 'Dá para melhorar a imagem do vídeo e tirar a “cara de IA”?',
+    a: 'Sim. Clique em “Melhorar (anti-IA)” no arquivo de vídeo. Há presets (Natural 1,5×, Anti-IA médio/forte, Só upscale 2×) e sliders de upscale Lanczos (1×, 1,5×, 2×), nitidez (unsharp), redução do aspecto plástico (hqdn3d), grão temporal (noise), contraste, saturação e calor de cor (colorbalance). A prévia aproxima contraste, cor e grão; o encode final roda no ffmpeg.wasm em H.264 CRF 18 e combina com corte, recorte e remoção de marca d’água no mesmo passe. Super-resolução por IA (tipo Real-ESRGAN) não roda no navegador — aqui é upscale Lanczos + realce de textura.',
+  },
+  {
     q: 'Como funciona o downloader de YouTube, TikTok, Pinterest e Instagram?',
     a: 'A aba “Baixar vídeo / foto de redes” conversa com uma API local (server/index.mjs) que usa o yt-dlp para achar o vídeo, a foto ou cada item de um carrossel, e o ffmpeg para juntar áudio+vídeo ou extrair áudio. O arquivo é baixado no seu próprio computador e já sai sem metadados. Rode npm run setup:ytdlp uma vez e depois npm run dev.',
   },

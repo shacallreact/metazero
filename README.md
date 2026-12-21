@@ -23,6 +23,10 @@ Nenhum arquivo é enviado a servidor: leitura, limpeza, corte e ZIP acontecem no
   os atalhos de canto). O `ffmpeg.wasm` aplica `delogo`, reconstruindo a região a partir dos pixels ao redor
   (reencode H.264 CRF 20), e o resultado já sai sem metadados. Funciona junto com o corte no mesmo passe.
   Se o core não tiver `delogo`, cai automaticamente para blur via `boxblur` + `overlay`.
+- **Melhorar (anti-IA)**: no modal “Melhorar” (vídeos), presets (Natural 1,5×, Anti-IA médio/forte, Só upscale 2×)
+  e sliders de upscale Lanczos (1×/1,5×/2×), nitidez (`unsharp`), redução de plástico (`hqdn3d`), grão temporal
+  (`noise`), contraste/saturação (`eq`) e calor de cor (`colorbalance`). Reencode H.264 CRF 18; combina com
+  corte, recorte e marca d’água no mesmo passe. A prévia usa CSS + SVG noise para aproximar o resultado.
 - **Lote + ZIP**: selecione vários arquivos, limpe tudo de uma vez (Ctrl/Cmd+Enter), baixe individualmente
   ou tudo em um ZIP.
 - **Inspeção**: veja EXIF/GPS/XMP/IPTC/PDF/átomos do MP4 antes de limpar e compare com o resultado depois.
@@ -88,6 +92,7 @@ src/
     MetaModal.tsx         visualizador de metadados (antes/depois)
     TrimModal.tsx         corte de vídeo com timeline, sliders e preview
     WatermarkModal.tsx    seleção de regiões de marca d'água no vídeo (delogo)
+    EnhanceModal.tsx      upscale + nitidez + grão + cor ("anti-IA")
     Downloader.tsx        UI de baixar de redes (link, plataformas, resultados, progresso)
     Sections.tsx          como funciona, o que removemos, dicas, FAQ, rodapé
     Icons.tsx             ícones SVG
@@ -97,6 +102,7 @@ src/
     ffmpeg.ts             wrapper do ffmpeg.wasm (limpeza, corte, delogo/blur)
     meta.ts               leitura de metadados para exibição
     pipeline.ts           decide o caminho de limpeza por tipo de arquivo
+    enhance.ts            presets e helpers do "melhorar (anti-IA)"
     downloader.ts         cliente da API de download (health, resolve, fetch com progresso)
     bytes.ts              utilitários (concat, u32, formatBytes, download)
     types.ts              tipos compartilhados

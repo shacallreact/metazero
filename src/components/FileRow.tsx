@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import type { Entry } from '../lib/types';
 import { formatBytes, formatTime } from '../lib/bytes';
-import { IconEye, IconScissors, IconDownload, IconTrash, IconTarget } from './Icons';
+import { IconEye, IconScissors, IconDownload, IconTrash, IconTarget, IconSpark } from './Icons';
+import { isEnhanceActive } from '../lib/enhance';
 
 interface Props {
   entry: Entry;
@@ -10,6 +11,7 @@ interface Props {
   onTrim: (id: string) => void;
   onFrames: (file: File) => void;
   onWatermark: (id: string) => void;
+  onEnhance: (id: string) => void;
   onDownload: (id: string) => void;
   onRemove: (id: string) => void;
   onRetry: (id: string) => void;
@@ -17,7 +19,7 @@ interface Props {
 
 const KIND_LABEL: Record<string, string> = { image: 'IMG', pdf: 'PDF', video: 'VID', other: 'ARQ' };
 
-export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, onWatermark, onDownload, onRemove, onRetry }: Props) {
+export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, onWatermark, onEnhance, onDownload, onRemove, onRetry }: Props) {
   const [thumb, setThumb] = useState<string | null>(null);
   const isImage = entry.kind === 'image';
   const isVideo = entry.kind === 'video';
@@ -32,6 +34,7 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
   const ext = entry.file.name.split('.').pop()?.toUpperCase() || 'FILE';
   const trimmed = entry.trim && entry.trim.end > entry.trim.start;
   const wmCount = entry.watermark?.regions.length || 0;
+  const enhanced = isEnhanceActive(entry.enhance);
 
   return (
     <div className="file-row">
@@ -58,6 +61,11 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
           )}
           {entry.trim?.crop && <span className="tag">{entry.trim.crop.width} × {entry.trim.crop.height} px</span>}
           {wmCount > 0 && <span className="tag">marca d’água ×{wmCount}</span>}
+          {enhanced && (
+            <span className="tag">
+              melhorado{entry.enhance && entry.enhance.upscale > 1.001 ? ` ${String(entry.enhance.upscale).replace('.', ',')}×` : ''}
+            </span>
+          )}
           {entry.status === 'done' && <span className="tag">limpo · {formatBytes(entry.result!.blob.size)}</span>}
           {entry.status === 'error' && <span className="bad">{entry.error || 'falhou'}</span>}
           {entry.status === 'working' && <span>processando… {Math.round(entry.progress * 100)}%</span>}
@@ -94,6 +102,15 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
             title="Apagar marca d'água reconstruindo o fundo (delogo)"
           >
             <IconTarget /> {wmCount > 0 ? `Marca d’água ×${wmCount}` : 'Marca d’água'}
+          </button>
+        )}
+        {isVideo && (
+          <button
+            className={`btn sm${enhanced ? ' primary' : ' ghost'}`}
+            onClick={() => onEnhance(entry.id)}
+            title="Upscale + nitidez + grão para deixar com menos cara de IA"
+          >
+            <IconSpark /> {enhanced ? 'Melhorado' : 'Melhorar (anti-IA)'}
           </button>
         )}
         {entry.status === 'done' && (

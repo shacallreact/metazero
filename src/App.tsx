@@ -6,6 +6,7 @@ import MetaModal from './components/MetaModal';
 import TrimModal from './components/TrimModal';
 import FrameModal from './components/FrameModal';
 import WatermarkModal from './components/WatermarkModal';
+import EnhanceModal from './components/EnhanceModal';
 import Downloader from './components/Downloader';
 import { Faq, Footer, PrivacyTips, Steps, WhatWeRemove } from './components/Sections';
 import { IconShield, IconZip, IconTrash, IconEye, IconLink, IconDownload } from './components/Icons';
@@ -13,7 +14,7 @@ import { canProcess, kindOf, processFile, type Kind } from './lib/pipeline';
 import { readImageMeta, readPdfMeta, readVideoMeta, type MetaRow } from './lib/meta';
 import { getFfmpeg, isFfmpegReady } from './lib/ffmpeg';
 import { downloadBlob, formatBytes, uid } from './lib/bytes';
-import type { Entry, Toast, TrimRange, WatermarkMark } from './lib/types';
+import type { EnhanceOpts, Entry, Toast, TrimRange, WatermarkMark } from './lib/types';
 
 function nowIso() {
   return new Date().toISOString();
@@ -50,6 +51,7 @@ export default function App() {
   const [trimId, setTrimId] = useState<string | null>(null);
   const [frameFile, setFrameFile] = useState<File | null>(null);
   const [wmId, setWmId] = useState<string | null>(null);
+  const [enhId, setEnhId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [precise, setPrecise] = useState(false);
   const [engineLoading, setEngineLoading] = useState(false);
@@ -106,6 +108,7 @@ export default function App() {
     setInspectId((cur) => (cur === id ? null : cur));
     setTrimId((cur) => (cur === id ? null : cur));
     setWmId((cur) => (cur === id ? null : cur));
+    setEnhId((cur) => (cur === id ? null : cur));
   }, []);
 
   const clearAll = useCallback(() => {
@@ -113,6 +116,7 @@ export default function App() {
     setInspectId(null);
     setTrimId(null);
     setWmId(null);
+    setEnhId(null);
   }, []);
 
   const inspect = useCallback(
@@ -153,6 +157,7 @@ export default function App() {
           trim: isTrim ? e.trim : null,
           precise: isTrim ? precise : false,
           watermark: e.watermark ?? null,
+          enhance: e.enhance ?? null,
           onProgress: (p) => patch(id, { progress: p }),
         });
         patch(id, {
@@ -257,9 +262,25 @@ export default function App() {
     [patch],
   );
 
+  const applyEnhance = useCallback(
+    (id: string, opts: EnhanceOpts) => {
+      patch(id, { enhance: opts, result: undefined, status: 'idle', progress: 0, selected: true, metaAfter: null, error: undefined });
+      toast('Melhorias definidas — clique em “Limpar selecionados” para aplicar');
+    },
+    [patch, toast],
+  );
+
+  const clearEnhance = useCallback(
+    (id: string) => {
+      patch(id, { enhance: null, result: undefined, status: 'idle', progress: 0, selected: true, metaAfter: null, error: undefined });
+    },
+    [patch],
+  );
+
   const inspectEntry = useMemo(() => entries.find((e) => e.id === inspectId) || null, [entries, inspectId]);
   const trimEntry = useMemo(() => entries.find((e) => e.id === trimId) || null, [entries, trimId]);
   const wmEntry = useMemo(() => entries.find((e) => e.id === wmId) || null, [entries, wmId]);
+  const enhEntry = useMemo(() => entries.find((e) => e.id === enhId) || null, [entries, enhId]);
 
   const stats = useMemo(() => {
     const total = entries.length;
@@ -343,6 +364,7 @@ export default function App() {
               <span className="chip">✓ <b>Grátis</b> e sem conta</span>
               <span className="chip">✓ <b>Corte de vídeo</b> incluído</span>
               <span className="chip">✓ <b>Remover marca d’água</b> no vídeo</span>
+              <span className="chip">✓ <b>Upscale anti-IA</b> (nitidez + grão)</span>
               <span className="chip">✓ <b>Downloader</b> de redes incluído</span>
             </div>
           </section>
@@ -443,6 +465,9 @@ export default function App() {
                   onWatermark={(id) => {
                     setWmId(id);
                   }}
+                  onEnhance={(id) => {
+                    setEnhId(id);
+                  }}
                   onDownload={downloadOne}
                   onRemove={remove}
                   onRetry={(id) => {
@@ -478,6 +503,7 @@ export default function App() {
       {frameFile && <FrameModal file={frameFile} onClose={() => setFrameFile(null)} />}
       <TrimModal entry={trimEntry} onClose={() => setTrimId(null)} onApply={applyTrim} onClear={clearTrim} />
       <WatermarkModal entry={wmEntry} onClose={() => setWmId(null)} onApply={applyWatermark} onClear={clearWatermark} />
+      <EnhanceModal entry={enhEntry} onClose={() => setEnhId(null)} onApply={applyEnhance} onClear={clearEnhance} />
 
       <div aria-live="polite">
         {toasts.map((t) => (

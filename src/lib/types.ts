@@ -29,6 +29,24 @@ export interface WatermarkMark {
   height: number;
 }
 
+/** Ajustes de imagem para tirar a "cara de IA" (upscale + nitidez + grão etc.). */
+export interface EnhanceOpts {
+  /** Fator de escala: 1, 1.5 ou 2. */
+  upscale: number;
+  /** 0..1.5 — força do unsharp. */
+  sharpen: number;
+  /** 0..1 — redução de ruído/plástico (hqdn3d). */
+  denoise: number;
+  /** 0..1 — grão temporal (quebra o aspecto liso). */
+  grain: number;
+  /** 0.85..1.2 — multiplicador de contraste. */
+  contrast: number;
+  /** 0.85..1.2 — multiplicador de saturação. */
+  saturation: number;
+  /** -0.1..0.1 — calor da cor (positivo = mais quente). */
+  warmth: number;
+}
+
 export interface Entry {
   id: string;
   file: File;
@@ -40,6 +58,7 @@ export interface Entry {
   result?: { blob: Blob; name: string; note?: string };
   trim?: TrimRange | null;
   watermark?: WatermarkMark | null;
+  enhance?: EnhanceOpts | null;
   meta?: MetaRow[] | null;
   metaAfter?: MetaRow[] | null;
   metaLoading?: boolean;

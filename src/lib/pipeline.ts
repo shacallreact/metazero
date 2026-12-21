@@ -3,7 +3,7 @@ import { baseOf, extOf } from './bytes';
 import { stripGif, stripJpeg, stripMp4, stripPng, stripWebp } from './strip';
 import { cleanPdf } from './pdf';
 import { processVideo, type VideoJob } from './ffmpeg';
-import type { TrimRange, WatermarkMark } from './types';
+import type { EnhanceOpts, TrimRange, WatermarkMark } from './types';
 
 export type Kind = 'image' | 'pdf' | 'video' | 'other';
 
@@ -69,6 +69,7 @@ export async function processFile(
     trim?: TrimRange | null;
     precise?: boolean;
     watermark?: WatermarkMark | null;
+    enhance?: EnhanceOpts | null;
     onProgress?: (p: number) => void;
   } = {},
 ): Promise<ProcessResult> {
@@ -88,6 +89,7 @@ export async function processFile(
       precise: opts.precise,
       crop: opts.trim?.crop,
       watermark: opts.watermark ?? null,
+      enhance: opts.enhance ?? null,
     };
     const blob = await processVideo(file, job, opts.onProgress);
     const newExt = blob.type === 'video/webm' ? 'webm' : 'mp4';
@@ -107,6 +109,9 @@ export async function processFile(
     const noteParts = [
       job.crop ? 'vídeo reenquadrado' : opts.trim ? 'corte sem metadados' : 'remux sem metadados',
       opts.watermark?.regions.length ? 'marca d’água removida' : '',
+      opts.enhance && (opts.enhance.upscale > 1.001 || opts.enhance.sharpen > 0 || opts.enhance.grain > 0)
+        ? `melhorado ${opts.enhance.upscale > 1.001 ? `${opts.enhance.upscale}×` : ''}`.trim()
+        : '',
     ].filter(Boolean);
     return {
       blob: finalBlob,
