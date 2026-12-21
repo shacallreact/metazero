@@ -5,6 +5,7 @@ import FileRow from './components/FileRow';
 import MetaModal from './components/MetaModal';
 import TrimModal from './components/TrimModal';
 import FrameModal from './components/FrameModal';
+import WatermarkModal from './components/WatermarkModal';
 import Downloader from './components/Downloader';
 import { Faq, Footer, PrivacyTips, Steps, WhatWeRemove } from './components/Sections';
 import { IconShield, IconZip, IconTrash, IconEye, IconLink, IconDownload } from './components/Icons';
@@ -12,7 +13,7 @@ import { canProcess, kindOf, processFile, type Kind } from './lib/pipeline';
 import { readImageMeta, readPdfMeta, readVideoMeta, type MetaRow } from './lib/meta';
 import { getFfmpeg, isFfmpegReady } from './lib/ffmpeg';
 import { downloadBlob, formatBytes, uid } from './lib/bytes';
-import type { Entry, Toast, TrimRange } from './lib/types';
+import type { Entry, Toast, TrimRange, WatermarkMark } from './lib/types';
 
 function nowIso() {
   return new Date().toISOString();
@@ -48,6 +49,7 @@ export default function App() {
   );
   const [trimId, setTrimId] = useState<string | null>(null);
   const [frameFile, setFrameFile] = useState<File | null>(null);
+  const [wmId, setWmId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [precise, setPrecise] = useState(false);
   const [engineLoading, setEngineLoading] = useState(false);
@@ -103,12 +105,14 @@ export default function App() {
     setEntries((prev) => prev.filter((e) => e.id !== id));
     setInspectId((cur) => (cur === id ? null : cur));
     setTrimId((cur) => (cur === id ? null : cur));
+    setWmId((cur) => (cur === id ? null : cur));
   }, []);
 
   const clearAll = useCallback(() => {
     setEntries([]);
     setInspectId(null);
     setTrimId(null);
+    setWmId(null);
   }, []);
 
   const inspect = useCallback(
@@ -148,6 +152,7 @@ export default function App() {
         const res = await processFile(e.file, {
           trim: isTrim ? e.trim : null,
           precise: isTrim ? precise : false,
+          watermark: e.watermark ?? null,
           onProgress: (p) => patch(id, { progress: p }),
         });
         patch(id, {
@@ -233,8 +238,28 @@ export default function App() {
     [patch],
   );
 
+  const applyWatermark = useCallback(
+    (id: string, mark: WatermarkMark) => {
+      patch(id, { watermark: mark, result: undefined, status: 'idle', progress: 0, selected: true, metaAfter: null, error: undefined });
+      toast(
+        mark.regions.length
+          ? 'Marca d’água marcada — clique em “Limpar selecionados” para aplicar'
+          : 'Marcação limpa',
+      );
+    },
+    [patch, toast],
+  );
+
+  const clearWatermark = useCallback(
+    (id: string) => {
+      patch(id, { watermark: null, result: undefined, status: 'idle', progress: 0, selected: true, metaAfter: null, error: undefined });
+    },
+    [patch],
+  );
+
   const inspectEntry = useMemo(() => entries.find((e) => e.id === inspectId) || null, [entries, inspectId]);
   const trimEntry = useMemo(() => entries.find((e) => e.id === trimId) || null, [entries, trimId]);
+  const wmEntry = useMemo(() => entries.find((e) => e.id === wmId) || null, [entries, wmId]);
 
   const stats = useMemo(() => {
     const total = entries.length;
@@ -307,8 +332,8 @@ export default function App() {
             </h1>
             <p className="lead">
               O MetaZero remove metadados ocultos — localização GPS, informações da câmera, autor, XMP, datas e
-              muito mais — de forma instantânea e privada, direto no seu navegador. Processe em lote, baixe como ZIP
-              e corte trechos de vídeo para remover marcas d’água. Também baixa vídeos, fotos e carrosséis do
+              muito mais — de forma instantânea e privada, direto no seu navegador. Processe em lote, baixe como ZIP,
+              corte trechos e remova marcas d’água fixas de vídeos. Também baixa vídeos, fotos e carrosséis do
               YouTube, TikTok, Pinterest e Instagram.
             </p>
             <div className="chips">
@@ -317,6 +342,7 @@ export default function App() {
               <span className="chip">✓ Download em <b>ZIP</b></span>
               <span className="chip">✓ <b>Grátis</b> e sem conta</span>
               <span className="chip">✓ <b>Corte de vídeo</b> incluído</span>
+              <span className="chip">✓ <b>Remover marca d’água</b> no vídeo</span>
               <span className="chip">✓ <b>Downloader</b> de redes incluído</span>
             </div>
           </section>
@@ -414,6 +440,9 @@ export default function App() {
                     setTrimId(id);
                   }}
                   onFrames={setFrameFile}
+                  onWatermark={(id) => {
+                    setWmId(id);
+                  }}
                   onDownload={downloadOne}
                   onRemove={remove}
                   onRetry={(id) => {
@@ -448,6 +477,7 @@ export default function App() {
       <MetaModal entry={inspectEntry} onClose={() => setInspectId(null)} />
       {frameFile && <FrameModal file={frameFile} onClose={() => setFrameFile(null)} />}
       <TrimModal entry={trimEntry} onClose={() => setTrimId(null)} onApply={applyTrim} onClear={clearTrim} />
+      <WatermarkModal entry={wmEntry} onClose={() => setWmId(null)} onApply={applyWatermark} onClear={clearWatermark} />
 
       <div aria-live="polite">
         {toasts.map((t) => (

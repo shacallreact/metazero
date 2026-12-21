@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { Entry } from '../lib/types';
 import { formatBytes, formatTime } from '../lib/bytes';
-import { IconEye, IconScissors, IconDownload, IconTrash } from './Icons';
+import { IconEye, IconScissors, IconDownload, IconTrash, IconTarget } from './Icons';
 
 interface Props {
   entry: Entry;
@@ -9,6 +9,7 @@ interface Props {
   onInspect: (id: string) => void;
   onTrim: (id: string) => void;
   onFrames: (file: File) => void;
+  onWatermark: (id: string) => void;
   onDownload: (id: string) => void;
   onRemove: (id: string) => void;
   onRetry: (id: string) => void;
@@ -16,7 +17,7 @@ interface Props {
 
 const KIND_LABEL: Record<string, string> = { image: 'IMG', pdf: 'PDF', video: 'VID', other: 'ARQ' };
 
-export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, onDownload, onRemove, onRetry }: Props) {
+export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, onWatermark, onDownload, onRemove, onRetry }: Props) {
   const [thumb, setThumb] = useState<string | null>(null);
   const isImage = entry.kind === 'image';
   const isVideo = entry.kind === 'video';
@@ -30,6 +31,7 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
 
   const ext = entry.file.name.split('.').pop()?.toUpperCase() || 'FILE';
   const trimmed = entry.trim && entry.trim.end > entry.trim.start;
+  const wmCount = entry.watermark?.regions.length || 0;
 
   return (
     <div className="file-row">
@@ -55,6 +57,7 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
             <span className="tag">corte {formatTime(entry.trim!.start)} → {formatTime(entry.trim!.end)}</span>
           )}
           {entry.trim?.crop && <span className="tag">{entry.trim.crop.width} × {entry.trim.crop.height} px</span>}
+          {wmCount > 0 && <span className="tag">marca d’água ×{wmCount}</span>}
           {entry.status === 'done' && <span className="tag">limpo · {formatBytes(entry.result!.blob.size)}</span>}
           {entry.status === 'error' && <span className="bad">{entry.error || 'falhou'}</span>}
           {entry.status === 'working' && <span>processando… {Math.round(entry.progress * 100)}%</span>}
@@ -82,6 +85,15 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
         {isVideo && (
           <button type="button" className="btn sm ghost" onClick={() => onFrames(entry.file)}>
             Extrair quadro
+          </button>
+        )}
+        {isVideo && (
+          <button
+            className={`btn sm${wmCount > 0 ? ' primary' : ' ghost'}`}
+            onClick={() => onWatermark(entry.id)}
+            title="Apagar marca d'água reconstruindo o fundo (delogo)"
+          >
+            <IconTarget /> {wmCount > 0 ? `Marca d’água ×${wmCount}` : 'Marca d’água'}
           </button>
         )}
         {entry.status === 'done' && (

@@ -77,6 +77,7 @@ const REMOVE_COLS = [
       'Datas de criação/modificação',
       'Informações do software de codificação',
       'Corte de trechos do vídeo (marca d’água)',
+      'Remoção de marca d’água fixa no vídeo (delogo)',
     ],
   },
 ];
@@ -174,6 +175,10 @@ const FAQ = [
   {
     q: 'Como funciona o corte de vídeo para remover marca d’água?',
     a: 'Abra “Cortar” no arquivo de vídeo, ajuste o início e o fim do trecho que deve permanecer e aplique. O trecho descartado some do arquivo final — útil quando a marca d’água fica em uma faixa fixa (topo, rodapé ou primeiros/últimos segundos).',
+  },
+  {
+    q: 'Tem como apagar uma marca d’água fixa no canto do vídeo?',
+    a: 'Sim. Clique em “Marca d’água” no arquivo de vídeo e arraste um retângulo sobre o logo (ou use os atalhos de canto). O ffmpeg.wasm aplica o filtro delogo, que reconstrói a área usando os pixels ao redor — funciona melhor sobre paredes, céu e fundos lisos. Pode marcar várias regiões, combinar com o corte, e o vídeo resultante já sai sem metadados. Esse recurso faz reencode H.264 (CRF 20).',
   },
   {
     q: 'Como funciona o downloader de YouTube, TikTok, Pinterest e Instagram?',

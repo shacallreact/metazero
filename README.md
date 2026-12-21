@@ -19,6 +19,10 @@ Nenhum arquivo é enviado a servidor: leitura, limpeza, corte e ZIP acontecem no
   (com ajuste de `stco`/`co64` para o arquivo continuar válido e com `faststart`).
 - **Corte de vídeo**: escolha início/fim no modal “Cortar” (sliders + pré-visualização). Padrão = stream copy
   (rápido, sem perda, corte no keyframe). Modo “Corte preciso” = reencode H.264/AAC para corte exato no frame.
+- **Remover marca d’água**: no modal “Marca d’água” (vídeos), arraste um ou mais retângulos sobre o logo (ou use
+  os atalhos de canto). O `ffmpeg.wasm` aplica `delogo`, reconstruindo a região a partir dos pixels ao redor
+  (reencode H.264 CRF 20), e o resultado já sai sem metadados. Funciona junto com o corte no mesmo passe.
+  Se o core não tiver `delogo`, cai automaticamente para blur via `boxblur` + `overlay`.
 - **Lote + ZIP**: selecione vários arquivos, limpe tudo de uma vez (Ctrl/Cmd+Enter), baixe individualmente
   ou tudo em um ZIP.
 - **Inspeção**: veja EXIF/GPS/XMP/IPTC/PDF/átomos do MP4 antes de limpar e compare com o resultado depois.
@@ -83,13 +87,14 @@ src/
     FileRow.tsx           cartão de cada arquivo
     MetaModal.tsx         visualizador de metadados (antes/depois)
     TrimModal.tsx         corte de vídeo com timeline, sliders e preview
+    WatermarkModal.tsx    seleção de regiões de marca d'água no vídeo (delogo)
     Downloader.tsx        UI de baixar de redes (link, plataformas, resultados, progresso)
     Sections.tsx          como funciona, o que removemos, dicas, FAQ, rodapé
     Icons.tsx             ícones SVG
   lib/
     strip.ts              limpeza de JPEG/PNG/WebP/GIF/MP4 em nível de bytes
     pdf.ts                limpeza de PDF via pdf-lib
-    ffmpeg.ts             wrapper do ffmpeg.wasm (carrega uma vez, processa, libera)
+    ffmpeg.ts             wrapper do ffmpeg.wasm (limpeza, corte, delogo/blur)
     meta.ts               leitura de metadados para exibição
     pipeline.ts           decide o caminho de limpeza por tipo de arquivo
     downloader.ts         cliente da API de download (health, resolve, fetch com progresso)

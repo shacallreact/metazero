@@ -3,7 +3,7 @@ import { baseOf, extOf } from './bytes';
 import { stripGif, stripJpeg, stripMp4, stripPng, stripWebp } from './strip';
 import { cleanPdf } from './pdf';
 import { processVideo, type VideoJob } from './ffmpeg';
-import type { TrimRange } from './types';
+import type { TrimRange, WatermarkMark } from './types';
 
 export type Kind = 'image' | 'pdf' | 'video' | 'other';
 
@@ -65,7 +65,12 @@ export interface ProcessResult {
 
 export async function processFile(
   file: File,
-  opts: { trim?: TrimRange | null; precise?: boolean; onProgress?: (p: number) => void } = {},
+  opts: {
+    trim?: TrimRange | null;
+    precise?: boolean;
+    watermark?: WatermarkMark | null;
+    onProgress?: (p: number) => void;
+  } = {},
 ): Promise<ProcessResult> {
   const kind = kindOf(file);
   const ext = extOf(file.name);
@@ -82,6 +87,7 @@ export async function processFile(
       end: opts.trim?.end ?? null,
       precise: opts.precise,
       crop: opts.trim?.crop,
+      watermark: opts.watermark ?? null,
     };
     const blob = await processVideo(file, job, opts.onProgress);
     const newExt = blob.type === 'video/webm' ? 'webm' : 'mp4';
@@ -98,10 +104,14 @@ export async function processFile(
       }
     }
 
+    const noteParts = [
+      job.crop ? 'vídeo reenquadrado' : opts.trim ? 'corte sem metadados' : 'remux sem metadados',
+      opts.watermark?.regions.length ? 'marca d’água removida' : '',
+    ].filter(Boolean);
     return {
       blob: finalBlob,
       name: `${base}-limpo.${newExt}`,
-      note: job.crop ? 'vídeo reenquadrado' : opts.trim ? 'corte sem metadados' : 'remux sem metadados',
+      note: noteParts.join(' · '),
     };
   }
 

@@ -14,6 +14,21 @@ export interface TrimRange {
   crop?: CropRect | null;
 }
 
+/** Região retangular em coordenadas normalizadas (0..1) do vídeo original. */
+export interface WatermarkRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface WatermarkMark {
+  regions: WatermarkRegion[];
+  /** Dimensões do vídeo usadas para converter as regiões em pixels. */
+  width: number;
+  height: number;
+}
+
 export interface Entry {
   id: string;
   file: File;
@@ -24,6 +39,7 @@ export interface Entry {
   error?: string;
   result?: { blob: Blob; name: string; note?: string };
   trim?: TrimRange | null;
+  watermark?: WatermarkMark | null;
   meta?: MetaRow[] | null;
   metaAfter?: MetaRow[] | null;
   metaLoading?: boolean;
