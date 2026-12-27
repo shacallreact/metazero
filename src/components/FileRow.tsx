@@ -99,7 +99,7 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
           <button
             className={`btn sm${wmCount > 0 ? ' primary' : ' ghost'}`}
             onClick={() => onWatermark(entry.id)}
-            title="Apagar marca d'água reconstruindo o fundo (delogo)"
+            title="Apagar marca d'água reconstruindo o fundo (texto por inpainting; delogo como reserva)"
           >
             <IconTarget /> {wmCount > 0 ? `Marca d’água ×${wmCount}` : 'Marca d’água'}
           </button>

@@ -247,8 +247,10 @@ export default function WatermarkModal({ entry, onClose, onApply, onClear }: Pro
           )}
 
           <p className="wm-hint">
-            Arraste sobre o vídeo para marcar a marca d’água (pode marcar várias regiões). O ffmpeg reconstrói o fundo
-            com os pixels ao redor (<code className="dl-inline-code">delogo</code>) — funciona melhor sobre paredes,
+            Arraste sobre o vídeo para marcar a marca d’água (pode marcar várias regiões — deixe uma pequena margem ao
+            redor do texto). Em textos e letreiros o MetaZero detecta os traços e reconstrói só eles (
+            <code className="dl-inline-code">removelogo</code> com máscara automática), preservando o fundo; se a região
+            não parecer texto, cai para <code className="dl-inline-code">delogo</code>. Funciona melhor sobre paredes,
             céu e fundos lisos.
           </p>
 

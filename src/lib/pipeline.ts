@@ -1,8 +1,10 @@
 // Pipeline unico: recebe um File e devolve um Blob limpo (e opcionalmente cortado).
-import { baseOf, extOf } from './bytes';
+import { extOf } from './bytes';
 import { stripGif, stripJpeg, stripMp4, stripPng, stripWebp } from './strip';
 import { cleanPdf } from './pdf';
 import { processVideo, type VideoJob } from './ffmpeg';
+import { phoneFileName } from './naming';
+import { deepCleanWithExiftool } from './exiftool';
 import type { EnhanceOpts, TrimRange, WatermarkMark } from './types';
 
 export type Kind = 'image' | 'pdf' | 'video' | 'other';
@@ -63,6 +65,13 @@ export interface ProcessResult {
   note?: string;
 }
 
+/** Se a API local estiver rodando com exiftool, faz a limpeza profunda final. */
+async function withDeepClean(result: ProcessResult): Promise<ProcessResult> {
+  const blob = await deepCleanWithExiftool(result.blob, result.name);
+  if (!blob) return result;
+  return { blob, name: result.name, note: result.note ? `${result.note} · exiftool` : 'exiftool' };
+}
+
 export async function processFile(
   file: File,
   opts: {
@@ -75,11 +84,10 @@ export async function processFile(
 ): Promise<ProcessResult> {
   const kind = kindOf(file);
   const ext = extOf(file.name);
-  const base = baseOf(file.name);
 
   if (kind === 'pdf') {
     const blob = await cleanPdf(file);
-    return { blob, name: `${base}-limpo.pdf`, note: 'Info + XMP removidos' };
+    return withDeepClean({ blob, name: phoneFileName('document', 'pdf'), note: 'Info + XMP removidos' });
   }
 
   if (kind === 'video') {
@@ -113,11 +121,11 @@ export async function processFile(
         ? `melhorado ${opts.enhance.upscale > 1.001 ? `${opts.enhance.upscale}×` : ''}`.trim()
         : '',
     ].filter(Boolean);
-    return {
+    return withDeepClean({
       blob: finalBlob,
-      name: `${base}-limpo.${newExt}`,
+      name: phoneFileName('video', newExt),
       note: noteParts.join(' · '),
-    };
+    });
   }
 
   if (kind === 'image') {
@@ -126,19 +134,35 @@ export async function processFile(
     try {
       if (ext === 'jpg' || ext === 'jpeg' || ext === 'jpe' || ext === 'jfif') {
         const out = stripJpeg(buf);
-        return { blob: new Blob([out as unknown as BlobPart], { type: 'image/jpeg' }), name: `${base}-limpo.jpg`, note: 'segmentos APPn removidos' };
+        return withDeepClean({
+          blob: new Blob([out as unknown as BlobPart], { type: 'image/jpeg' }),
+          name: phoneFileName('image', 'jpg'),
+          note: 'segmentos APPn removidos',
+        });
       }
       if (ext === 'png') {
         const out = stripPng(buf);
-        return { blob: new Blob([out as unknown as BlobPart], { type: 'image/png' }), name: `${base}-limpo.png`, note: 'chunks de texto/EXIF removidos' };
+        return withDeepClean({
+          blob: new Blob([out as unknown as BlobPart], { type: 'image/png' }),
+          name: phoneFileName('image', 'png'),
+          note: 'chunks de texto/EXIF removidos',
+        });
       }
       if (ext === 'webp') {
         const out = stripWebp(buf);
-        return { blob: new Blob([out as unknown as BlobPart], { type: 'image/webp' }), name: `${base}-limpo.webp`, note: 'chunks EXIF/XMP removidos' };
+        return withDeepClean({
+          blob: new Blob([out as unknown as BlobPart], { type: 'image/webp' }),
+          name: phoneFileName('image', 'webp'),
+          note: 'chunks EXIF/XMP removidos',
+        });
       }
       if (ext === 'gif') {
         const out = stripGif(buf);
-        return { blob: new Blob([out as unknown as BlobPart], { type: 'image/gif' }), name: `${base}-limpo.gif`, note: 'comentarios removidos' };
+        return withDeepClean({
+          blob: new Blob([out as unknown as BlobPart], { type: 'image/gif' }),
+          name: phoneFileName('image', 'gif'),
+          note: 'comentarios removidos',
+        });
       }
     } catch {
       /* cai para o reencode */
@@ -147,7 +171,7 @@ export async function processFile(
     if (ext === 'heic' || ext === 'heif') {
       try {
         const blob = await convertHeic(file);
-        return { blob, name: `${base}-limpo.jpg`, note: 'HEIC convertido para JPEG' };
+        return withDeepClean({ blob, name: phoneFileName('image', 'jpg'), note: 'HEIC convertido para JPEG' });
       } catch {
         /* cai para canvas */
       }
@@ -155,11 +179,12 @@ export async function processFile(
 
     const target = ext === 'png' || ext === 'gif' || ext === 'bmp' ? 'image/png' : 'image/jpeg';
     const blob = await reencodeImage(file, target as 'image/png' | 'image/jpeg');
-    return {
+    const outExt = target === 'image/png' ? 'png' : 'jpg';
+    return withDeepClean({
       blob,
-      name: `${base}-limpo.${target === 'image/png' ? 'png' : 'jpg'}`,
+      name: phoneFileName('image', outExt),
       note: 'recodificado (metadados zerados)',
-    };
+    });
   }
 
   throw new Error('formato não suportado');

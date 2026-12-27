@@ -1,6 +1,8 @@
 // Servidor local: resolve links (yt-dlp + fallback), assina downloads e entrega os arquivos.
 import express from 'express';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -11,12 +13,13 @@ import {
   hasLocalBinary,
   proxyStream,
   resolveMedia,
-  safeName,
   ytdlpVersion,
 } from './ytdlp.mjs';
 import { scrapeMedia } from './scrape.mjs';
 import { sign, verify } from './sign.mjs';
 import { CLEANABLE_EXT, cleanMedia } from './strip.mjs';
+import { cleanBufferWithExiftool, cleanFileWithExiftool, exiftoolVersion } from './exiftool.mjs';
+import { phoneFileName } from './naming.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -66,6 +69,7 @@ app.get('/api/health', async (_req, res) => {
     ytdlp: version,
     localBinary: hasLocalBinary(),
     ffmpeg: await hasFfmpeg(),
+    exiftool: await exiftoolVersion(),
     cookies: Boolean(process.env.YTDLP_COOKIES),
   });
 });
@@ -79,10 +83,11 @@ function withLinks(data, url) {
   const media = data.media.map((entry) => ({
     ...entry,
     items: entry.items.map((item) => {
-      const base = safeName(`${entry.title}`).slice(0, 60) || 'midia';
+      // nome curto no estilo de camera de celular: IMG_/VID_/AUD_AAAAMMDD_HHMMSS.ext
+      const name = phoneFileName(item.kind, item.ext);
       const payload = item.direct
-        ? { k: 'proxy', u: item.direct, n: `${base}.${item.ext}`, r: entry.sourceUrl || url }
-        : { k: 'grab', u: entry.sourceUrl || url, f: item.format || 'b', n: `${base}.${item.ext}` };
+        ? { k: 'proxy', u: item.direct, n: name, r: entry.sourceUrl || url }
+        : { k: 'grab', u: entry.sourceUrl || url, f: item.format || 'b', n: name };
       return { ...item, download: `/api/dl?t=${encodeURIComponent(sign(payload))}` };
     }),
   }));
@@ -173,6 +178,13 @@ app.get('/api/dl', async (req, res) => {
         } catch {
           data = raw;
         }
+        // limpeza profunda com exiftool (quando disponivel); em falha mantem a limpeza em bytes
+        try {
+          const deep = await cleanBufferWithExiftool(data, ext);
+          if (deep) data = deep;
+        } catch {
+          /* mantem data */
+        }
       }
       res.setHeader('Content-Type', MIME[ext] || ct || 'application/octet-stream');
       res.setHeader('Content-Length', data.length);
@@ -207,6 +219,82 @@ app.get('/api/dl', async (req, res) => {
     stream.pipe(res);
   } catch (err) {
     if (!res.headersSent) res.status(502).send(friendlyError(err));
+    else res.end();
+  }
+});
+
+/* --------------------------- exiftool deep clean ------------------------- */
+
+const EXIF_MAX_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+
+app.post('/api/exiftool', async (req, res) => {
+  const version = await exiftoolVersion();
+  if (!version) {
+    return res.status(503).json({ error: 'exiftool não encontrado. Rode: npm run setup:exiftool' });
+  }
+  const declared = Number(req.headers['content-length'] || 0);
+  if (declared > EXIF_MAX_BYTES) return res.status(413).send('arquivo grande demais');
+
+  const requested = String(req.query.name || 'arquivo.bin');
+  const ext = ((requested.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin').slice(0, 8);
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'metazero-exif-'));
+  const file = path.join(dir, `media.${ext}`);
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+  };
+  res.on('close', cleanup);
+
+  try {
+    let size = 0;
+    let tooBig = false;
+    const ws = fs.createWriteStream(file);
+    const finished = new Promise((resolve, reject) => {
+      ws.on('finish', resolve);
+      ws.on('error', reject);
+    });
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > EXIF_MAX_BYTES) {
+        tooBig = true;
+        break;
+      }
+      if (!ws.write(chunk)) await new Promise((resolve) => ws.once('drain', resolve));
+    }
+    ws.end();
+    if (tooBig) {
+      await finished.catch(() => {});
+      cleanup();
+      return res.status(413).send('arquivo grande demais');
+    }
+    await finished;
+    if (!size) {
+      cleanup();
+      return res.status(400).send('corpo vazio');
+    }
+    const result = await cleanFileWithExiftool(file);
+    if (!result.ok) {
+      cleanup();
+      return res.status(422).send(result.error || 'exiftool não conseguiu limpar');
+    }
+    const stat = await fsp.stat(file);
+    res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
+    res.setHeader('Content-Length', stat.size);
+    res.setHeader('X-ExifTool', version);
+    res.setHeader('Cache-Control', 'no-store');
+    const stream = fs.createReadStream(file);
+    stream.on('error', () => {
+      if (!res.headersSent) res.status(500);
+      res.end();
+      cleanup();
+    });
+    res.on('finish', cleanup);
+    stream.pipe(res);
+  } catch (err) {
+    cleanup();
+    if (!res.headersSent) res.status(500).send('falha na limpeza profunda');
     else res.end();
   }
 });

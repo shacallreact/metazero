@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLEANABLE_EXT, cleanMedia } from './strip.mjs';
+import { cleanFileWithExiftool } from './exiftool.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -396,7 +397,7 @@ export async function grabToTemp(url, format, suggestedName) {
   const file = path.join(dir, files[0]);
   const ext = path.extname(files[0]).slice(1).toLowerCase() || 'bin';
 
-  // Limpeza automatica: entrega o arquivo ja sem metadados.
+  // Limpeza automatica: entrega o arquivo ja sem metadados (em bytes + exiftool).
   let cleaned = false;
   if (CLEANABLE_EXT.has(ext)) {
     try {
@@ -409,6 +410,12 @@ export async function grabToTemp(url, format, suggestedName) {
     } catch {
       /* mantem o arquivo original */
     }
+  }
+  try {
+    const deep = await cleanFileWithExiftool(file);
+    if (deep.ok) cleaned = true;
+  } catch {
+    /* exiftool ausente ou falhou: mantem a limpeza em bytes */
   }
 
   const base = safeName(suggestedName || path.basename(files[0], path.extname(files[0])));

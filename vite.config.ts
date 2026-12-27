@@ -19,6 +19,12 @@ export default defineConfig({
     },
   },
   preview: {
+    proxy: {
+      '/api': {
+        target: `http://localhost:${process.env.MZ_API_PORT || 8787}`,
+        changeOrigin: true,
+      },
+    },
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Cross-Origin-Embedder-Policy': 'credentialless',

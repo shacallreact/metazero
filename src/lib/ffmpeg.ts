@@ -2,6 +2,7 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { extOf, uid } from './bytes';
 import type { CropRect, EnhanceOpts, WatermarkMark } from './types';
+import { buildWatermarkMask } from './watermarkMask';
 
 let instance: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
@@ -43,6 +44,8 @@ export function getFfmpeg(): Promise<FFmpeg> {
   }
   return loading;
 }
+
+type WmMode = 'removelogo' | 'delogo' | 'blur' | 'none';
 
 export interface VideoJob {
   start?: number | null;
@@ -193,7 +196,17 @@ export async function processVideo(
   const hasTrim = job.start != null && job.end != null && job.end > job.start;
   const boxes = job.watermark && job.watermark.regions.length ? pixelBoxes(job.watermark) : [];
   const available = await filters(ff);
-  const useDelogo = boxes.length > 0 && available.has('delogo');
+  // Mascara de tracos (texto/letreiro): reconstrucao bem melhor que delogo em texto.
+  let maskBytes: Uint8Array | null = null;
+  if (boxes.length && job.watermark && available.has('removelogo')) {
+    try {
+      const blob = await buildWatermarkMask(file, job.watermark);
+      if (blob) maskBytes = new Uint8Array(await blob.arrayBuffer());
+    } catch {
+      maskBytes = null;
+    }
+  }
+  const maskFile = 'wm-mask.png';
   const enh = job.enhance
     ? {
         upscale: job.enhance.upscale > 1.001 ? Math.max(1, Math.min(3, job.enhance.upscale)) : 1,
@@ -212,8 +225,9 @@ export async function processVideo(
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   await ff.writeFile(inputName, bytes);
+  if (maskBytes) await ff.writeFile(maskFile, maskBytes);
 
-  const build = (mode: 'delogo' | 'blur' | 'none'): string[] => {
+  const build = (mode: WmMode): string[] => {
     const args: string[] = [];
     if (hasTrim) {
       args.push('-ss', job.start!.toFixed(3), '-i', inputName, '-t', (job.end! - job.start!).toFixed(3));
@@ -222,7 +236,8 @@ export async function processVideo(
     }
 
     const vf: string[] = [];
-    if (mode === 'delogo') vf.push(delogoChain(boxes));
+    if (mode === 'removelogo') vf.push(`removelogo=filename=${maskFile}`);
+    else if (mode === 'delogo') vf.push(delogoChain(boxes));
     if (job.crop) {
       const { width, height, x, y } = job.crop;
       vf.push(`crop=${width}:${height}:${x}:${y}`);
@@ -270,25 +285,34 @@ export async function processVideo(
 
   onFfmpegProgress(onProgress || null);
   try {
-    let mode: 'delogo' | 'blur' | 'none' = boxes.length ? (useDelogo ? 'delogo' : 'blur') : 'none';
-    try {
-      const status = await ff.exec(build(mode));
-      if (status !== 0) throw new Error('O FFmpeg não conseguiu exportar o vídeo.');
-    } catch (err) {
-      if (mode !== 'delogo') throw err;
-      // core sem suporte estavel a delogo: refaz com blur
-      await ff.deleteFile(output).catch(() => {});
-      mode = 'blur';
-      const status = await ff.exec(build(mode));
-      if (status !== 0) throw new Error('O FFmpeg não conseguiu exportar o vídeo.');
+    const candidates: WmMode[] = [];
+    if (!boxes.length) {
+      candidates.push('none');
+    } else {
+      if (maskBytes) candidates.push('removelogo');
+      if (available.has('delogo')) candidates.push('delogo');
+      candidates.push('blur');
     }
-    const data = (await ff.readFile(output)) as Uint8Array;
-    const mime = output.endsWith('.webm') ? 'video/webm' : 'video/mp4';
-    return new Blob([data as unknown as BlobPart], { type: mime });
+    let lastErr: unknown = null;
+    for (const mode of candidates) {
+      try {
+        const status = await ff.exec(build(mode));
+        if (status !== 0) throw new Error('O FFmpeg não conseguiu exportar o vídeo.');
+        const data = (await ff.readFile(output)) as Uint8Array;
+        const mime = output.endsWith('.webm') ? 'video/webm' : 'video/mp4';
+        return new Blob([data as unknown as BlobPart], { type: mime });
+      } catch (err) {
+        lastErr = err;
+        // core sem suporte estavel ao filtro escolhido: tenta o proximo (delogo/blur)
+        await ff.deleteFile(output).catch(() => {});
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('O FFmpeg não conseguiu exportar o vídeo.');
   } finally {
     onFfmpegProgress(null);
     await ff.deleteFile(inputName).catch(() => {});
     await ff.deleteFile(output).catch(() => {});
+    if (maskBytes) await ff.deleteFile(maskFile).catch(() => {});
   }
 }
 

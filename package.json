@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "setup:ytdlp": "node scripts/setup-ytdlp.mjs",
-    "setup:ytdlp:force": "node scripts/setup-ytdlp.mjs --force"
+    "setup:ytdlp:force": "node scripts/setup-ytdlp.mjs --force",
+    "setup:exiftool": "node scripts/setup-exiftool.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "0.12.6",

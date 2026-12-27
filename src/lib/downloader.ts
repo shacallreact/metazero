@@ -36,6 +36,7 @@ export interface Health {
   ytdlp: string | null;
   localBinary: boolean;
   ffmpeg: boolean;
+  exiftool?: string | null;
   cookies: boolean;
 }
 

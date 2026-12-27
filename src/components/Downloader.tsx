@@ -177,7 +177,7 @@ export default function Downloader() {
             </>
           ) : (
             <>
-              <span className="dot" /> API online · yt-dlp {health?.ytdlp} · ffmpeg {health?.ffmpeg ? 'ok' : 'ausente'}
+              <span className="dot" /> API online · yt-dlp {health?.ytdlp} · ffmpeg {health?.ffmpeg ? 'ok' : 'ausente'} · exiftool {health?.exiftool || 'ausente'}
             </>
           )}
         </div>
@@ -400,8 +400,9 @@ export default function Downloader() {
             <p className="dl-foot-note">
               Os arquivos são baixados pelo yt-dlp direto no seu computador, via API local, e <b>já chegam limpos</b>:
               o servidor remove EXIF/XMP/imagens, tags do contêiner MP4 (<code className="dl-inline-code">udta</code>/
-              <code className="dl-inline-code">meta</code>) e zera datas de criação/modificação antes de entregar.
-              Links expiram em 30 minutos.
+              <code className="dl-inline-code">meta</code>), zera datas de criação/modificação e passa o ExifTool
+              (<code className="dl-inline-code">-all=</code>) quando disponível. O nome sai curto, estilo câmera de
+              celular (<code className="dl-inline-code">VID_/IMG_AAAAMMDD_HHMMSS</code>). Links expiram em 30 minutos.
             </p>
           </div>
         )}

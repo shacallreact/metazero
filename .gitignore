@@ -3,5 +3,6 @@ dist
 .test-fixtures
 public/ffmpeg
 bin/
+exiftool-*/
 *.local
 .DS_Store
