@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Entry, WatermarkMark, WatermarkRegion } from '../lib/types';
-import { IconX, IconTarget, IconTrash } from './Icons';
+import { sameRegion, runningHubRegion } from '../lib/watermarkPresets';
+import { IconX, IconTarget, IconTrash, IconBolt } from './Icons';
 
 interface Props {
   entry: Entry | null;
@@ -159,6 +160,12 @@ export default function WatermarkModal({ entry, onClose, onApply, onClear }: Pro
 
   const removeRegion = (i: number) => setRegions((rs) => rs.filter((_, idx) => idx !== i));
 
+  const addRunningHub = () => {
+    if (!dims) return;
+    const region = runningHubRegion(dims.w, dims.h);
+    setRegions((rs) => (rs.some((r) => sameRegion(r, region)) ? rs : [...rs, region]));
+  };
+
   const pxLabel = useMemo(() => {
     return (r: WatermarkRegion) => {
       if (!dims) return '';
@@ -247,26 +254,35 @@ export default function WatermarkModal({ entry, onClose, onApply, onClear }: Pro
           )}
 
           <p className="wm-hint">
-            Arraste sobre o vídeo para marcar a marca d’água (pode marcar várias regiões — deixe uma pequena margem ao
-            redor do texto). Em textos e letreiros o MetaZero detecta os traços e reconstrói só eles (
+            O atalho <b>RunningHub AI</b> já marca o letreiro no topo esquerdo. Ou arraste sobre o vídeo para marcar
+            qualquer outra marca d’água (pode marcar várias regiões — deixe uma pequena margem ao redor do texto). Em
+            textos e letreiros o MetaZero detecta os traços e reconstrói só eles (
             <code className="dl-inline-code">removelogo</code> com máscara automática), preservando o fundo; se a região
-            não parecer texto, cai para <code className="dl-inline-code">delogo</code>. Funciona melhor sobre paredes,
-            céu e fundos lisos.
+            não parecer texto, cai para <code className="dl-inline-code">delogo</code>.
           </p>
 
           <div className="wm-presets">
-            <span className="wm-label">Atalhos:</span>
-            <button className="btn sm ghost" onClick={() => setRegions((rs) => [...rs, makeCorner('tl')])}>
-              Canto sup. esquerdo
+            <span className="wm-label">Atalhos</span>
+            <button
+              type="button"
+              className="btn sm accent"
+              onClick={addRunningHub}
+              disabled={!dims}
+              title="Marca o letreiro RunningHub AI no canto superior esquerdo"
+            >
+              <IconBolt size={13} /> RunningHub AI
             </button>
-            <button className="btn sm ghost" onClick={() => setRegions((rs) => [...rs, makeCorner('tr')])}>
-              Canto sup. direito
+            <button type="button" className="btn sm ghost" onClick={() => setRegions((rs) => [...rs, makeCorner('tl')])}>
+              Topo esquerdo
             </button>
-            <button className="btn sm ghost" onClick={() => setRegions((rs) => [...rs, makeCorner('bl')])}>
-              Canto inf. esquerdo
+            <button type="button" className="btn sm ghost" onClick={() => setRegions((rs) => [...rs, makeCorner('tr')])}>
+              Topo direito
             </button>
-            <button className="btn sm ghost" onClick={() => setRegions((rs) => [...rs, makeCorner('br')])}>
-              Canto inf. direito
+            <button type="button" className="btn sm ghost" onClick={() => setRegions((rs) => [...rs, makeCorner('bl')])}>
+              Rodapé esquerdo
+            </button>
+            <button type="button" className="btn sm ghost" onClick={() => setRegions((rs) => [...rs, makeCorner('br')])}>
+              Rodapé direito
             </button>
           </div>
 
@@ -298,9 +314,9 @@ export default function WatermarkModal({ entry, onClose, onApply, onClear }: Pro
             </div>
           )}
 
-          <div className="banner" style={{ borderColor: 'var(--line)', background: 'rgba(255,255,255,0.02)', color: 'var(--muted)' }}>
-            A remoção exige reencode do vídeo (H.264 CRF 20) — diferente do corte simples, não é stream copy. O
-            resultado já sai com os metadados zerados, e pode ser combinado com o corte no mesmo processamento.
+          <div className="banner wm-note">
+            A remoção exige reencode do vídeo (H.264) — diferente do corte simples, não é stream copy. O resultado já
+            sai com os metadados zerados e pode ser combinado com o corte no mesmo processamento.
           </div>
         </div>
 

@@ -182,6 +182,26 @@ export async function readVideoMeta(file: File): Promise<MetaRow[]> {
   return rows;
 }
 
+/** Dimensoes exibidas do video (ja considerando a rotacao do arquivo). */
+export function probeVideoSize(file: Blob): Promise<{ w: number; h: number } | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      URL.revokeObjectURL(url);
+      resolve(v.videoWidth > 0 && v.videoHeight > 0 ? { w: v.videoWidth, h: v.videoHeight } : null);
+    };
+    v.onloadedmetadata = finish;
+    v.onerror = finish;
+    setTimeout(finish, 5000);
+    v.src = url;
+  });
+}
+
 export function probeDuration(file: Blob): Promise<number> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);

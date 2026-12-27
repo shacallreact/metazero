@@ -19,13 +19,16 @@ Nenhum arquivo é enviado a servidor: leitura, limpeza, corte e ZIP acontecem no
   (com ajuste de `stco`/`co64` para o arquivo continuar válido e com `faststart`).
 - **Corte de vídeo**: escolha início/fim no modal “Cortar” (sliders + pré-visualização). Padrão = stream copy
   (rápido, sem perda, corte no keyframe). Modo “Corte preciso” = reencode H.264/AAC para corte exato no frame.
-- **Remover marca d’água**: no modal “Marca d’água” (vídeos), arraste uma ou mais regiões sobre o logo/texto (ou use
-  os atalhos de canto). Para textos e letreiros, o navegador amostra alguns quadros, detecta os traços por contraste
-  local (abertura/fechamento morfológico + mediana temporal) e monta uma máscara PNG; o `ffmpeg.wasm` aplica
-  `removelogo` só nos traços, reconstruindo o fundo sem aquele borrão retangular do `delogo` — funciona bem em
-  “RunningHub AI”, legendas e letreiros fixos. Se a região não parecer texto (logo sólido) ou o filtro falhar, cai
-  automaticamente para `delogo` e depois para blur via `boxblur` + `overlay`. Reencode H.264 CRF 20 e já sai sem
-  metadados; combina com corte no mesmo passe.
+- **Remover marca d’água**: para vídeos com o letreiro **“RunningHub AI”** no topo esquerdo, use o atalho
+  `RunningHub AI` — está no botão rápido de cada vídeo (marca a região e já limpa em um clique) e também no modal
+  “Marca d’água”. No modal, arraste uma ou mais regiões sobre qualquer logo/texto (ou use os atalhos de canto). Para
+  textos e letreiros, o navegador amostra alguns quadros, detecta os traços por contraste local (abertura/fechamento
+  morfológico + mediana temporal) e monta uma máscara PNG; o `ffmpeg.wasm` aplica `removelogo` só nos traços,
+  reconstruindo o fundo sem aquele borrão retangular do `delogo` — funciona bem em “RunningHub AI”, legendas e
+  letreiros fixos. Se a região não parecer texto (logo sólido) ou o filtro falhar, cai automaticamente para
+  `delogo` e depois para blur via `boxblur` + `overlay`. Reencode H.264 `-preset superfast` (CRF 21; CRF 18 com
+  melhorias; CRF 22 em reencode sem marca d’água) — ~2× mais rápido que o preset anterior — e já sai sem metadados;
+  combina com corte no mesmo passe.
 - **Limpeza profunda com ExifTool 13.71** (servidor local): com o pacote `exiftool-13.71_64/` na raiz (ou
   `npm run setup:exiftool`), todo arquivo limpo no navegador é enviado para a API local (porta 8787) e recebe
   `exiftool -all=` — remove tags que a limpeza em bytes deixa passar. Vale para fotos, PDFs, vídeos e downloads;
@@ -115,7 +118,7 @@ src/
     FileRow.tsx           cartão de cada arquivo
     MetaModal.tsx         visualizador de metadados (antes/depois)
     TrimModal.tsx         corte de vídeo com timeline, sliders e preview
-    WatermarkModal.tsx    seleção de regiões de marca d'água no vídeo (delogo)
+    WatermarkModal.tsx    seleção de regiões de marca d'água no vídeo (removelogo/delogo/blur) + atalho RunningHub AI
     EnhanceModal.tsx      upscale + nitidez + grão + cor ("anti-IA")
     Downloader.tsx        UI de baixar de redes (link, plataformas, resultados, progresso)
     Sections.tsx          como funciona, o que removemos, dicas, FAQ, rodapé
@@ -125,6 +128,7 @@ src/
     pdf.ts                limpeza de PDF via pdf-lib
     ffmpeg.ts             wrapper do ffmpeg.wasm (limpeza, corte, delogo/removelogo/blur)
     watermarkMask.ts      detecta traços de texto/letreiro e gera a máscara PNG do removelogo
+    watermarkPresets.ts   regiões prontas (letreiro RunningHub AI no topo esquerdo)
     naming.ts             nomes estilo câmera de celular (IMG_/VID_/AUD_/DOC_AAAAMMDD_HHMMSS)
     exiftool.ts           cliente da limpeza profunda via API local (opcional)
     meta.ts               leitura de metadados para exibição

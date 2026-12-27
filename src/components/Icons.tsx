@@ -107,3 +107,15 @@ export const IconTarget = (p: { size?: number }) => (
   </svg>
 );
 
+export const IconBolt = (p: { size?: number }) => (
+  <svg width={p.size ?? 15} height={p.size ?? 15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M13 2.5L5.5 13H11l-1 8.5L18.5 10.5H13z" />
+  </svg>
+);
+
+export const IconCheck = (p: { size?: number }) => (
+  <svg width={p.size ?? 13} height={p.size ?? 13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+

@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import type { Entry } from '../lib/types';
 import { formatBytes, formatTime } from '../lib/bytes';
-import { IconEye, IconScissors, IconDownload, IconTrash, IconTarget, IconSpark } from './Icons';
+import { IconEye, IconScissors, IconDownload, IconTrash, IconTarget, IconSpark, IconBolt } from './Icons';
 import { isEnhanceActive } from '../lib/enhance';
 
 interface Props {
   entry: Entry;
+  busy?: boolean;
   onToggle: (id: string) => void;
   onInspect: (id: string) => void;
   onTrim: (id: string) => void;
   onFrames: (file: File) => void;
   onWatermark: (id: string) => void;
+  onRunningHub: (id: string) => void;
   onEnhance: (id: string) => void;
   onDownload: (id: string) => void;
   onRemove: (id: string) => void;
@@ -19,7 +21,20 @@ interface Props {
 
 const KIND_LABEL: Record<string, string> = { image: 'IMG', pdf: 'PDF', video: 'VID', other: 'ARQ' };
 
-export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, onWatermark, onEnhance, onDownload, onRemove, onRetry }: Props) {
+export default function FileRow({
+  entry,
+  busy,
+  onToggle,
+  onInspect,
+  onTrim,
+  onFrames,
+  onWatermark,
+  onRunningHub,
+  onEnhance,
+  onDownload,
+  onRemove,
+  onRetry,
+}: Props) {
   const [thumb, setThumb] = useState<string | null>(null);
   const isImage = entry.kind === 'image';
   const isVideo = entry.kind === 'video';
@@ -35,14 +50,18 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
   const trimmed = entry.trim && entry.trim.end > entry.trim.start;
   const wmCount = entry.watermark?.regions.length || 0;
   const enhanced = isEnhanceActive(entry.enhance);
+  const done = entry.status === 'done' && !!entry.result;
+  const working = entry.status === 'working';
 
   return (
-    <div className="file-row">
+    <div className={`file-row${done ? ' is-done' : ''}${entry.status === 'error' ? ' is-error' : ''}`}>
       <input
         type="checkbox"
+        className="f-check"
         checked={entry.selected}
         onChange={() => onToggle(entry.id)}
         aria-label={`Selecionar ${entry.file.name}`}
+        disabled={working}
       />
 
       <div className="thumb">
@@ -50,81 +69,123 @@ export default function FileRow({ entry, onToggle, onInspect, onTrim, onFrames, 
       </div>
 
       <div className="f-info">
-        <div className="f-name" title={entry.file.name}>
-          {entry.file.name}
+        <div className="f-name-row">
+          <span className="f-name" title={entry.file.name}>
+            {entry.file.name}
+          </span>
+          {done && <span className="f-badge ok">limpo</span>}
+          {working && (
+            <span className="f-badge work">
+              <span className="spin" /> {Math.round(entry.progress * 100)}%
+            </span>
+          )}
+          {entry.status === 'error' && <span className="f-badge bad">falhou</span>}
         </div>
+
         <div className="f-meta">
           <span>{formatBytes(entry.file.size)}</span>
           <span>{ext}</span>
           {trimmed && (
-            <span className="tag">corte {formatTime(entry.trim!.start)} → {formatTime(entry.trim!.end)}</span>
+            <span className="tag">
+              corte {formatTime(entry.trim!.start)} → {formatTime(entry.trim!.end)}
+            </span>
           )}
-          {entry.trim?.crop && <span className="tag">{entry.trim.crop.width} × {entry.trim.crop.height} px</span>}
+          {entry.trim?.crop && (
+            <span className="tag">
+              {entry.trim.crop.width} × {entry.trim.crop.height} px
+            </span>
+          )}
           {wmCount > 0 && <span className="tag">marca d’água ×{wmCount}</span>}
           {enhanced && (
             <span className="tag">
-              melhorado{entry.enhance && entry.enhance.upscale > 1.001 ? ` ${String(entry.enhance.upscale).replace('.', ',')}×` : ''}
+              melhorado
+              {entry.enhance && entry.enhance.upscale > 1.001
+                ? ` ${String(entry.enhance.upscale).replace('.', ',')}×`
+                : ''}
             </span>
           )}
-          {entry.status === 'done' && <span className="tag">limpo · {formatBytes(entry.result!.blob.size)}</span>}
-          {entry.status === 'error' && <span className="bad">{entry.error || 'falhou'}</span>}
-          {entry.status === 'working' && <span>processando… {Math.round(entry.progress * 100)}%</span>}
         </div>
-        {entry.status === 'working' && (
+
+        {done && entry.result && (
+          <div className="f-result" title={`Arquivo final: ${entry.result.name}`}>
+            <IconDownload size={12} />
+            <span className="f-result-name">{entry.result.name}</span>
+            <span className="f-result-size">· {formatBytes(entry.result.blob.size)}</span>
+          </div>
+        )}
+
+        {working && (
           <div className="progress">
             <i style={{ width: `${Math.max(4, Math.round(entry.progress * 100))}%` }} />
+          </div>
+        )}
+
+        {entry.status === 'error' && (
+          <div className="f-error">
+            <span className="bad">{entry.error || 'falhou'}</span>
+            <button className="btn xs ghost" onClick={() => onRetry(entry.id)}>
+              Tentar de novo
+            </button>
           </div>
         )}
       </div>
 
       <div className="f-actions">
-        <button className="btn sm ghost" onClick={() => onInspect(entry.id)} title="Ver metadados encontrados">
-          <IconEye /> Metadados
+        <button className="btn xs ghost" onClick={() => onInspect(entry.id)} title="Ver metadados encontrados">
+          <IconEye size={13} /> Metadados
         </button>
         {isVideo && (
           <button
-            className={`btn sm${trimmed ? ' primary' : ' ghost'}`}
+            className={`btn xs${trimmed ? ' active' : ' ghost'}`}
             onClick={() => onTrim(entry.id)}
-            title="Cortar trecho do vídeo (ex.: remover marca d'água)"
+            title="Cortar trecho ou recortar o enquadramento do vídeo"
           >
-            <IconScissors /> {trimmed ? 'Corte ajustado' : 'Cortar'}
+            <IconScissors size={13} /> {trimmed ? 'Corte ajustado' : 'Cortar'}
           </button>
         )}
         {isVideo && (
-          <button type="button" className="btn sm ghost" onClick={() => onFrames(entry.file)}>
-            Extrair quadro
+          <button type="button" className="btn xs ghost" onClick={() => onFrames(entry.file)} title="Extrair um quadro do vídeo como foto">
+            <IconEye size={13} /> Quadro
           </button>
         )}
         {isVideo && (
           <button
-            className={`btn sm${wmCount > 0 ? ' primary' : ' ghost'}`}
+            type="button"
+            className={`btn xs${wmCount > 0 ? ' active' : ' ghost'}`}
             onClick={() => onWatermark(entry.id)}
-            title="Apagar marca d'água reconstruindo o fundo (texto por inpainting; delogo como reserva)"
+            title="Apagar marca d’água — escolher as regiões (texto por inpainting; delogo como reserva)"
           >
-            <IconTarget /> {wmCount > 0 ? `Marca d’água ×${wmCount}` : 'Marca d’água'}
+            <IconTarget size={13} /> {wmCount > 0 ? `Marca d’água ×${wmCount}` : 'Marca d’água'}
           </button>
         )}
         {isVideo && (
           <button
-            className={`btn sm${enhanced ? ' primary' : ' ghost'}`}
+            type="button"
+            className={`btn xs${enhanced ? ' active' : ' ghost'}`}
             onClick={() => onEnhance(entry.id)}
             title="Upscale + nitidez + grão para deixar com menos cara de IA"
           >
-            <IconSpark /> {enhanced ? 'Melhorado' : 'Melhorar (anti-IA)'}
+            <IconSpark size={13} /> {enhanced ? 'Melhorado' : 'Melhorar'}
           </button>
         )}
-        {entry.status === 'done' && (
+        {isVideo && wmCount === 0 && (
+          <button
+            type="button"
+            className="btn xs accent"
+            disabled={busy || working}
+            onClick={() => onRunningHub(entry.id)}
+            title="Remove o letreiro RunningHub AI do topo esquerdo e já limpa o vídeo"
+          >
+            <IconBolt size={13} /> RunningHub AI
+          </button>
+        )}
+        {done && (
           <button className="btn sm primary" onClick={() => onDownload(entry.id)} title={`Baixar ${entry.result!.name}`}>
             <IconDownload /> Baixar
           </button>
         )}
-        {entry.status === 'error' && (
-          <button className="btn sm" onClick={() => onRetry(entry.id)}>
-            Tentar de novo
-          </button>
-        )}
-        <button className="btn sm danger" onClick={() => onRemove(entry.id)} title="Remover da lista">
-          <IconTrash />
+        <button className="btn xs ghost icon-only" onClick={() => onRemove(entry.id)} title="Remover da lista" aria-label={`Remover ${entry.file.name}`}>
+          <IconTrash size={14} />
         </button>
       </div>
     </div>

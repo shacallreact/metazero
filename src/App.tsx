@@ -9,10 +9,11 @@ import WatermarkModal from './components/WatermarkModal';
 import EnhanceModal from './components/EnhanceModal';
 import Downloader from './components/Downloader';
 import { Faq, Footer, PrivacyTips, Steps, WhatWeRemove } from './components/Sections';
-import { IconShield, IconZip, IconTrash, IconEye, IconLink, IconDownload } from './components/Icons';
+import { IconShield, IconZip, IconTrash, IconEye, IconLink, IconDownload, IconLock, IconBolt, IconSpark } from './components/Icons';
 import { canProcess, kindOf, processFile, type Kind } from './lib/pipeline';
-import { readImageMeta, readPdfMeta, readVideoMeta, type MetaRow } from './lib/meta';
+import { probeVideoSize, readImageMeta, readPdfMeta, readVideoMeta, type MetaRow } from './lib/meta';
 import { getFfmpeg, isFfmpegReady } from './lib/ffmpeg';
+import { runningHubMark } from './lib/watermarkPresets';
 import { downloadBlob, formatBytes, uid } from './lib/bytes';
 import type { EnhanceOpts, Entry, Toast, TrimRange, WatermarkMark } from './lib/types';
 
@@ -139,10 +140,11 @@ export default function App() {
   );
 
   const cleanOne = useCallback(
-    async (id: string): Promise<'done' | 'error' | 'skip'> => {
-      const e = entriesRef.current.find((x) => x.id === id);
-      if (!e) return 'skip';
-      patch(id, { status: 'working', progress: 0, error: undefined, metaAfter: undefined });
+    async (id: string, override?: Partial<Entry>): Promise<'done' | 'error' | 'skip'> => {
+      const base = entriesRef.current.find((x) => x.id === id);
+      if (!base) return 'skip';
+      const e = override ? { ...base, ...override } : base;
+      patch(id, { ...(override || {}), status: 'working', progress: 0, error: undefined, metaAfter: undefined });
       try {
         if (e.kind === 'video' && !isFfmpegReady()) {
           setEngineLoading(true);
@@ -195,6 +197,28 @@ export default function App() {
     if (ok) toast(`${ok} arquivo(s) limpo(s) — prontos para baixar`);
     if (fail) toast(`${fail} arquivo(s) falharam`, true);
   }, [busy, cleanOne, toast]);
+
+  const quickRunningHub = useCallback(
+    async (id: string) => {
+      const base = entriesRef.current.find((x) => x.id === id);
+      if (!base || base.kind !== 'video') return;
+      if (busy) {
+        toast('Aguarde o processamento atual terminar', true);
+        return;
+      }
+      setBusy(true);
+      try {
+        const size = (await probeVideoSize(base.file)) || { w: 1080, h: 1920 };
+        const mark = runningHubMark(size.w, size.h);
+        const res = await cleanOne(id, { watermark: mark });
+        if (res === 'done') toast('RunningHub AI removido — pronto para baixar');
+        else if (res === 'error') toast('Não foi possível limpar o vídeo — veja o motivo na lista', true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, cleanOne, toast],
+  );
 
   const downloadOne = useCallback((id: string) => {
     const e = entriesRef.current.find((x) => x.id === id);
@@ -287,8 +311,7 @@ export default function App() {
     const selected = entries.filter((e) => e.selected).length;
     const done = entries.filter((e) => e.status === 'done').length;
     const working = entries.some((e) => e.status === 'working');
-    const savedBytes = entries.reduce((acc, e) => (e.result ? acc + Math.max(0, e.file.size - e.result.blob.size) : acc), 0);
-    return { total, selected, done, working, savedBytes };
+    return { total, selected, done, working };
   }, [entries]);
 
   const allSelected = stats.total > 0 && stats.selected === stats.total;
@@ -311,184 +334,238 @@ export default function App() {
         <div className="wrap inner">
           <a className="brand" href="#top">
             <span className="brand-mark">MZ</span>
-            <span>
+            <span className="brand-text">
               MetaZero
-              <small>grátis · privado · instantâneo</small>
+              <small>limpeza local de metadados</small>
             </span>
           </a>
           <nav className="nav">
             <a
               href="#top"
               onClick={() => setMode('clean')}
-              style={mode === 'clean' ? { color: 'var(--text)' } : undefined}
+              style={mode === 'clean' ? { color: 'var(--text)', background: 'var(--panel-2)' } : undefined}
             >
               Limpar metadados
             </a>
             <a
               href="#baixar"
               onClick={() => setMode('download')}
-              style={mode === 'download' ? { color: 'var(--text)' } : undefined}
+              style={mode === 'download' ? { color: 'var(--text)', background: 'var(--panel-2)' } : undefined}
             >
               Baixar de redes
             </a>
             <a href="#how">Como funciona</a>
             <a href="#faq">FAQ</a>
           </nav>
-          <span className="pill" style={{ marginLeft: 'auto' }}>
+          <span className="pill header-pill">
             <span className="dot" /> 100% local
           </span>
         </div>
       </header>
 
       <main id="top">
-        <div className="wrap">
-          <section className="hero">
-            <span className="pill">
-              <IconShield /> Os arquivos nunca são enviados a servidores
+        <section className="hero">
+          <div className="wrap hero-inner">
+            <span className="pill hero-eyebrow">
+              <IconLock size={13} /> sem upload · tudo acontece no seu navegador
             </span>
             <h1>
-              Remova EXIF e Metadados de
+              Limpe metadados.
               <br />
-              <em>Fotos, PDFs e Vídeos</em>
+              <em>Remova a marca d’água.</em>
             </h1>
             <p className="lead">
-              O MetaZero remove metadados ocultos — localização GPS, informações da câmera, autor, XMP, datas e
-              muito mais — de forma instantânea e privada, direto no seu navegador. Processe em lote, baixe como ZIP,
-              corte trechos e remova marcas d’água fixas de vídeos. Também baixa vídeos, fotos e carrosséis do
-              YouTube, TikTok, Pinterest e Instagram.
+              Fotos, PDFs e vídeos saem sem EXIF, GPS, XMP ou datas. Nos vídeos, o letreiro{' '}
+              <b>RunningHub AI</b> some em um clique — o fundo é reconstruído, não borrado.
             </p>
-            <div className="chips">
-              <span className="chip">✓ <b>Sem upload</b> de arquivos</span>
-              <span className="chip">✓ Processamento <b>em lote</b></span>
-              <span className="chip">✓ Download em <b>ZIP</b></span>
-              <span className="chip">✓ <b>Grátis</b> e sem conta</span>
-              <span className="chip">✓ <b>Corte de vídeo</b> incluído</span>
-              <span className="chip">✓ <b>Remover marca d’água</b> no vídeo</span>
-              <span className="chip">✓ <b>Upscale anti-IA</b> (nitidez + grão)</span>
-              <span className="chip">✓ <b>Downloader</b> de redes incluído</span>
+            <div className="hero-points">
+              <span className="hero-point">
+                <IconShield size={14} /> Sem upload
+              </span>
+              <span className="hero-point">
+                <IconZip size={14} /> Lote + ZIP
+              </span>
+              <span className="hero-point">
+                <IconBolt size={14} /> RunningHub AI em 1 clique
+              </span>
+              <span className="hero-point">
+                <IconEye size={14} /> Nomes de câmera: IMG_ / VID_
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <div className="wrap">
+          <section className="studio" aria-label="Ferramenta">
+            <div className="studio-bar">
+              <div className="mode-tabs" role="tablist" aria-label="Modo de uso">
+                <button
+                  role="tab"
+                  aria-selected={mode === 'clean'}
+                  className={mode === 'clean' ? 'on' : ''}
+                  onClick={() => setMode('clean')}
+                >
+                  <IconShield size={15} /> Limpar metadados
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={mode === 'download'}
+                  className={mode === 'download' ? 'on' : ''}
+                  onClick={() => setMode('download')}
+                >
+                  <IconLink size={15} /> Baixar de redes
+                </button>
+                <button
+                  role="tab"
+                  aria-selected={mode === 'frames'}
+                  className={mode === 'frames' ? 'on' : ''}
+                  onClick={() => setMode('frames')}
+                >
+                  <IconSpark size={15} /> Extrair foto do vídeo
+                </button>
+              </div>
+              <span className="studio-state">
+                <span className="dot" /> processamento local
+              </span>
+            </div>
+
+            <div className="studio-body">
+              {mode === 'download' ? (
+                <Downloader />
+              ) : mode === 'frames' ? (
+                <DropZone
+                  videoOnly
+                  onFiles={(files) => {
+                    const file = files.find((item) => item.type.startsWith('video/') || kindOf(item) === 'video');
+                    if (file) setFrameFile(file);
+                    else toast('Escolha um arquivo de vídeo.', true);
+                  }}
+                />
+              ) : (
+                <>
+                  <DropZone compact={entries.length > 0} onFiles={addFiles} />
+
+                  {entries.length > 0 && (
+                    <section className="workspace" aria-label="Arquivos">
+                      <div className="ws-head">
+                        <input
+                          type="checkbox"
+                          className="ws-all"
+                          checked={allSelected}
+                          onChange={() => selectAll(!allSelected)}
+                          aria-label="Selecionar todos"
+                        />
+                        <div className="ws-stat">
+                          <span className="title">{stats.total} arquivo(s)</span>
+                          <span className="count">
+                            {stats.selected} selecionado(s)
+                            {stats.done ? ` · ${stats.done} limpo(s)` : ''}
+                          </span>
+                        </div>
+
+                        <div className="ws-actions">
+                          <label className="toggle" title="Reencode do trecho para corte exato no frame (mais lento)">
+                            <input type="checkbox" checked={precise} onChange={(e) => setPrecise(e.target.checked)} />
+                            Corte preciso
+                          </label>
+                          <button className="btn xs ghost" onClick={() => selectAll(true)} disabled={busy}>
+                            Selecionar todos
+                          </button>
+                          <button className="btn xs ghost" onClick={clearAll} disabled={busy || stats.working}>
+                            <IconTrash size={13} /> Limpar lista
+                          </button>
+                          <button
+                            className="btn sm primary"
+                            onClick={cleanSelected}
+                            disabled={busy || stats.selected === 0}
+                            title="Limpar os arquivos selecionados (Ctrl+Enter)"
+                          >
+                            {busy ? <span className="spin" /> : <IconShield size={14} />}
+                            {busy ? 'Processando…' : `Limpar selecionados (${stats.selected})`}
+                          </button>
+                          <button className="btn sm" onClick={downloadZip} disabled={stats.done === 0}>
+                            <IconZip size={14} /> Baixar ZIP ({stats.done})
+                          </button>
+                        </div>
+                      </div>
+
+                      {engineLoading && (
+                        <div className="banner ws-banner">
+                          <span className="spin" />
+                          Carregando o motor de vídeo (ffmpeg.wasm) — só na primeira vez. Aguarde…
+                        </div>
+                      )}
+
+                      <div className="file-list">
+                        {entries.map((entry) => (
+                          <FileRow
+                            key={entry.id}
+                            entry={entry}
+                            busy={busy}
+                            onToggle={toggle}
+                            onInspect={inspect}
+                            onTrim={(id) => {
+                              setTrimId(id);
+                            }}
+                            onFrames={setFrameFile}
+                            onWatermark={(id) => {
+                              setWmId(id);
+                            }}
+                            onRunningHub={(id) => {
+                              void quickRunningHub(id);
+                            }}
+                            onEnhance={(id) => {
+                              setEnhId(id);
+                            }}
+                            onDownload={downloadOne}
+                            onRemove={remove}
+                            onRetry={(id) => {
+                              void cleanOne(id).then((r) => {
+                                if (r === 'done') toast('Arquivo limpo');
+                                else if (r === 'error') toast('Falhou de novo — veja o motivo na lista', true);
+                              });
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {entries.length === 0 && (
+                    <div className="studio-empty">
+                      <div className="se-item">
+                        <span className="se-ico">
+                          <IconEye size={15} />
+                        </span>
+                        <div>
+                          <b>Veja antes de limpar</b>
+                          <span>EXIF, GPS, câmera, datas e XMP detectados no arquivo.</span>
+                        </div>
+                      </div>
+                      <div className="se-item">
+                        <span className="se-ico">
+                          <IconBolt size={15} />
+                        </span>
+                        <div>
+                          <b>RunningHub AI em 1 clique</b>
+                          <span>O texto no topo esquerdo é detectado e o fundo reconstruído.</span>
+                        </div>
+                      </div>
+                      <div className="se-item">
+                        <span className="se-ico">
+                          <IconDownload size={15} />
+                        </span>
+                        <div>
+                          <b>Saída estilo câmera</b>
+                          <span>IMG_ / VID_ AAAAMMDD_HHMMSS, um a um ou em ZIP.</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </section>
-
-          <div className="mode-tabs" role="tablist" aria-label="Modo de uso">
-            <button
-              role="tab"
-              aria-selected={mode === 'clean'}
-              className={mode === 'clean' ? 'on' : ''}
-              onClick={() => setMode('clean')}
-            >
-              <IconShield /> Limpar metadados
-            </button>
-            <button
-              role="tab"
-              aria-selected={mode === 'download'}
-              className={mode === 'download' ? 'on' : ''}
-              onClick={() => setMode('download')}
-            >
-              <IconLink /> Baixar vídeo / foto de redes
-            </button>
-            <button role="tab" aria-selected={mode === 'frames'} className={mode === 'frames' ? 'on' : ''}
-              onClick={() => setMode('frames')}>
-              <IconEye /> Extrair foto do vídeo
-            </button>
-          </div>
-
-          {mode === 'download' ? (
-            <Downloader />
-          ) : mode === 'frames' ? (
-            <DropZone videoOnly onFiles={(files) => {
-              const file = files.find((item) => item.type.startsWith('video/') || kindOf(item) === 'video');
-              if (file) setFrameFile(file);
-              else toast('Escolha um arquivo de vídeo.', true);
-            }} />
-          ) : (
-            <>
-              <DropZone onFiles={addFiles} />
-
-              {entries.length > 0 && (
-                <section className="workspace" aria-label="Arquivos">
-              <div className="ws-head">
-                <input
-                  type="checkbox"
-                  checked={allSelected}
-                  onChange={() => selectAll(!allSelected)}
-                  aria-label="Selecionar todos"
-                  style={{ accentColor: 'var(--accent)', width: 16, height: 16 }}
-                />
-                <span className="title">{stats.total} arquivo(s)</span>
-                <span className="count">
-                  {stats.selected} selecionado(s){stats.done ? ` · ${stats.done} limpo(s)` : ''}
-                </span>
-
-                <div className="ws-actions">
-                  <label className="toggle" title="Reencode do trecho para corte exato no frame (mais lento)">
-                    <input type="checkbox" checked={precise} onChange={(e) => setPrecise(e.target.checked)} />
-                    Corte preciso
-                  </label>
-                  <button className="btn sm ghost" onClick={() => selectAll(true)} disabled={busy}>
-                    Selecionar todos
-                  </button>
-                  <button className="btn sm ghost" onClick={clearAll} disabled={busy || stats.working}>
-                    <IconTrash /> Limpar lista
-                  </button>
-                  <button
-                    className="btn sm primary"
-                    onClick={cleanSelected}
-                    disabled={busy || stats.selected === 0}
-                    title="Limpar os arquivos selecionados (Ctrl+Enter)"
-                  >
-                    {busy ? <span className="spin" /> : <IconShield />}
-                    {busy ? 'Processando…' : `Limpar selecionados (${stats.selected})`}
-                  </button>
-                  <button className="btn sm" onClick={downloadZip} disabled={stats.done === 0}>
-                    <IconZip /> Baixar ZIP ({stats.done})
-                  </button>
-                </div>
-              </div>
-
-              {engineLoading && (
-                <div className="banner" style={{ margin: 12 }}>
-                  <span className="spin" />
-                  Carregando o motor de vídeo (ffmpeg.wasm) — só na primeira vez. Aguarde…
-                </div>
-              )}
-
-              {entries.map((entry) => (
-                <FileRow
-                  key={entry.id}
-                  entry={entry}
-                  onToggle={toggle}
-                  onInspect={inspect}
-                  onTrim={(id) => {
-                    setTrimId(id);
-                  }}
-                  onFrames={setFrameFile}
-                  onWatermark={(id) => {
-                    setWmId(id);
-                  }}
-                  onEnhance={(id) => {
-                    setEnhId(id);
-                  }}
-                  onDownload={downloadOne}
-                  onRemove={remove}
-                  onRetry={(id) => {
-                    void cleanOne(id).then((r) => {
-                      if (r === 'done') toast('Arquivo limpo');
-                      else if (r === 'error') toast('Falhou de novo — veja o motivo na lista', true);
-                    });
-                  }}
-                />
-              ))}
-            </section>
-          )}
-
-          {entries.length === 0 && (
-            <div style={{ marginTop: 18 }} className="chips">
-              <span className="chip"><IconEye size={13} /> Inspecione os metadados antes de limpar</span>
-              <span className="chip"><IconDownload size={13} /> Baixe um a um ou em ZIP</span>
-            </div>
-          )}
-            </>
-          )}
         </div>
 
         <Steps />
@@ -505,7 +582,7 @@ export default function App() {
       <WatermarkModal entry={wmEntry} onClose={() => setWmId(null)} onApply={applyWatermark} onClear={clearWatermark} />
       <EnhanceModal entry={enhEntry} onClose={() => setEnhId(null)} onApply={applyEnhance} onClear={clearEnhance} />
 
-      <div aria-live="polite">
+      <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast${t.err ? ' err' : ''}`}>
             {t.text}

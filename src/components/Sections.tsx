@@ -1,34 +1,41 @@
 import React from 'react';
+import { IconCheck } from './Icons';
 
 export function Steps() {
+  const steps = [
+    {
+      t: 'Solte ou selecione arquivos',
+      d: 'Arraste fotos, PDFs ou vídeos — ou clique para navegar. Pode mandar vários de uma vez.',
+    },
+    {
+      t: 'Inspecione os metadados',
+      d: '“Metadados” mostra EXIF, GPS, câmera, datas, XMP e o container antes de limpar.',
+    },
+    {
+      t: 'Limpe com um clique',
+      d: 'Em vídeos, o atalho “RunningHub AI” já marca o letreiro e limpa. Ou use corte, marca d’água e melhorias.',
+    },
+    {
+      t: 'Baixe os arquivos prontos',
+      d: 'Um a um ou tudo em ZIP. Os nomes saem como câmera de celular: IMG_/VID_AAAAMMDD_HHMMSS.',
+    },
+  ];
   return (
     <section className="block" id="how">
       <div className="wrap">
         <div className="section-head">
-          <h2>Como funciona</h2>
-          <p>Quatro etapas simples. Tudo acontece dentro do seu navegador — nenhum byte sai do seu dispositivo.</p>
+          <span className="eyebrow">Como funciona</span>
+          <h2>Quatro passos, nenhum upload</h2>
+          <p>Todo o processamento acontece dentro do seu navegador — nenhum byte do arquivo sai do seu computador.</p>
         </div>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
-          <div className="card step">
-            <span className="num">1</span>
-            <h4>Solte ou selecione arquivos</h4>
-            <p>Arraste e solte imagens, PDFs ou vídeos — ou clique para navegar. Suporta vários arquivos de uma vez.</p>
-          </div>
-          <div className="card step">
-            <span className="num">2</span>
-            <h4>Inspecione os metadados</h4>
-            <p>Clique em “Metadados” para ver EXIF, GPS, câmera, datas, XMP, IPTC e informações do container.</p>
-          </div>
-          <div className="card step">
-            <span className="num">3</span>
-            <h4>Limpe ou corte com um clique</h4>
-            <p>Selecione os arquivos e clique em “Limpar selecionados”. Em vídeos, use “Cortar” para remover trechos indesejados.</p>
-          </div>
-          <div className="card step">
-            <span className="num">4</span>
-            <h4>Baixe os arquivos limpos</h4>
-            <p>Baixe individualmente ou tudo de uma vez em um arquivo ZIP gerado na hora.</p>
-          </div>
+        <div className="grid steps-grid">
+          {steps.map((s, i) => (
+            <div className="card step" key={s.t}>
+              <span className="num">{i + 1}</span>
+              <h4>{s.t}</h4>
+              <p>{s.d}</p>
+            </div>
+          ))}
         </div>
       </div>
     </section>
@@ -37,13 +44,14 @@ export function Steps() {
 
 const REMOVE_COLS = [
   {
-    title: 'Imagens (JPEG, PNG, WebP, HEIC, TIFF)',
+    title: 'Imagens',
+    hint: 'JPEG · PNG · WebP · HEIC · TIFF',
     items: [
       'Coordenadas GPS e altitude',
       'Marca e modelo da câmera',
       'Informações da lente',
       'Data e hora da captura',
-      'Configurações de exposição (ISO, abertura)',
+      'Exposição (ISO, abertura, obturador)',
       'Autor e direitos autorais',
       'Software utilizado',
       'Miniaturas incorporadas',
@@ -53,6 +61,7 @@ const REMOVE_COLS = [
   },
   {
     title: 'Documentos PDF',
+    hint: 'PDF · metadados Info + XMP',
     items: [
       'Título do documento',
       'Nome do autor',
@@ -61,12 +70,13 @@ const REMOVE_COLS = [
       'Software de produção',
       'Datas de criação e modificação',
       'Blocos de metadados XMP',
-      'Propriedades do documento incorporadas',
+      'Propriedades do documento',
       'Anotações e links rastreadores',
     ],
   },
   {
-    title: 'Vídeos (MP4, MOV, AVI, MKV, WebM)',
+    title: 'Vídeos',
+    hint: 'MP4 · MOV · MKV · AVI · WebM',
     items: [
       'Tags de localização GPS',
       'Carimbos de data/hora de gravação',
@@ -75,9 +85,9 @@ const REMOVE_COLS = [
       'Pacotes XMP incorporados',
       'Metadados de aplicativos',
       'Datas de criação/modificação',
-      'Informações do software de codificação',
-      'Corte de trechos do vídeo (marca d’água)',
-      'Remoção de marca d’água fixa no vídeo (delogo)',
+      'Software de codificação',
+      'Marca d’água fixa (texto por máscara)',
+      'Prompt de IA em comentários (ex.: AIGC)',
     ],
   },
 ];
@@ -87,16 +97,22 @@ export function WhatWeRemove() {
     <section className="block" id="remove">
       <div className="wrap">
         <div className="section-head">
+          <span className="eyebrow">O que sai do arquivo</span>
           <h2>Quais metadados removemos</h2>
-          <p>Qualquer tipo de localização oculta, autor e metadado técnico que possa comprometer a sua privacidade.</p>
+          <p>Localização oculta, autor, histórico e tags técnicas — incluindo o que a limpeza em bytes deixa passar, via ExifTool.</p>
         </div>
-        <div className="grid">
+        <div className="grid cols-3">
           {REMOVE_COLS.map((col) => (
-            <div className="card" key={col.title}>
-              <h4>{col.title}</h4>
+            <div className="card remove-card" key={col.title}>
+              <div className="remove-head">
+                <h4>{col.title}</h4>
+                <span className="remove-hint">{col.hint}</span>
+              </div>
               <ul>
                 {col.items.map((it) => (
-                  <li key={it}>{it}</li>
+                  <li key={it}>
+                    <IconCheck size={12} /> {it}
+                  </li>
                 ))}
               </ul>
             </div>
@@ -131,12 +147,13 @@ export function PrivacyTips() {
     <section className="block">
       <div className="wrap">
         <div className="section-head">
+          <span className="eyebrow">Boas práticas</span>
           <h2>Dicas de privacidade</h2>
-          <p>Boas práticas para proteger sua privacidade digital no dia a dia.</p>
+          <p>Pequenos hábitos que evitam vazar mais do que você pretende.</p>
         </div>
         <div className="grid">
           {TIPS.map((tip) => (
-            <div className="card" key={tip.t}>
+            <div className="card tip-card" key={tip.t}>
               <h4>{tip.t}</h4>
               <p>{tip.d}</p>
             </div>
@@ -158,7 +175,7 @@ const FAQ = [
   },
   {
     q: 'Meus arquivos são enviados para algum servidor?',
-    a: 'Não. O site não tem backend de upload. A leitura, a limpeza e o ZIP acontecem localmente usando APIs do navegador (Canvas, File API, WebAssembly). Você pode até desconectar a internet depois que a página carregar.',
+    a: 'Não há upload para a internet. A limpeza, o corte, a marca d’água e o ZIP acontecem no navegador (Canvas, File API, WebAssembly). Opcionalmente, a API local do próprio computador (server/index.mjs) recebe o arquivo já limpo só para passar o ExifTool e devolve na hora — nada sai da sua máquina.',
   },
   {
     q: 'Quais formatos são suportados?',
@@ -166,31 +183,35 @@ const FAQ = [
   },
   {
     q: 'A remoção afeta a qualidade da imagem ou do vídeo?',
-    a: 'Em JPEG, PNG, WebP e GIF a limpeza é feita no container, sem reencode — os pixels ficam intactos. HEIC/TIFF/BMP são convertidos para JPEG/PNG. Em vídeo, o padrão é remux (stream copy) sem perda; o corte cai no keyframe mais próximo, e existe o modo preciso com reencode.',
+    a: 'Em JPEG, PNG, WebP e GIF a limpeza é feita no container, sem reencode — os pixels ficam intactos. HEIC/TIFF/BMP são convertidos para JPEG/PNG. Em vídeo, o padrão é remux (stream copy) sem perda; corte e marca d’água fazem reencode H.264.',
   },
   {
-    q: 'Posso processar vários arquivos de uma vez?',
-    a: 'Sim. Selecione vários arquivos, use “Selecionar todos” e clique em “Limpar selecionados”. O download em lote gera um ZIP na hora.',
+    q: 'Como funciona o atalho para o RunningHub AI?',
+    a: 'Vídeos gerados no RunningHub trazem o texto “RunningHub AI” no canto superior esquerdo. No arquivo de vídeo, clique em “RunningHub AI”: o MetaZero marca essa região, amostra alguns quadros, detecta os traços do texto por contraste local e gera uma máscara que o ffmpeg usa no filtro removelogo — reconstruindo só as letras, sem aquele borrão retangular. É possível ajustar a região em “Marca d’água” ou marcar outras marcas d’água (texto ou logo) na mão.',
   },
   {
-    q: 'Como funciona o corte de vídeo para remover marca d’água?',
-    a: 'Abra “Cortar” no arquivo de vídeo, ajuste o início e o fim do trecho que deve permanecer e aplique. O trecho descartado some do arquivo final — útil quando a marca d’água fica em uma faixa fixa (topo, rodapé ou primeiros/últimos segundos).',
+    q: 'Tem como apagar outra marca d’água fixa no canto do vídeo?',
+    a: 'Sim. Em “Marca d’água”, arraste um ou mais retângulos sobre o logo/texto ou use os atalhos de canto. Para textos e letreiros, o navegador gera a máscara automática e o ffmpeg.wasm aplica removelogo; se a região não parecer texto ou o filtro falhar, ele cai para delogo e depois para blur. Pode combinar com corte, recorte e melhorias no mesmo passe.',
   },
   {
-    q: 'Tem como apagar uma marca d’água fixa no canto do vídeo?',
-    a: 'Sim. Clique em “Marca d’água” no arquivo de vídeo e arraste um retângulo sobre o logo (ou use os atalhos de canto). O ffmpeg.wasm aplica o filtro delogo, que reconstrói a área usando os pixels ao redor — funciona melhor sobre paredes, céu e fundos lisos. Pode marcar várias regiões, combinar com o corte, e o vídeo resultante já sai sem metadados. Esse recurso faz reencode H.264 (CRF 20).',
+    q: 'Por que o vídeo já sai com nome IMG_ ou VID_?',
+    a: 'Os arquivos limpos saem no padrão de câmera de celular: IMG_AAAAMMDD_HHMMSS para fotos, VID_ para vídeos, AUD_ para áudios e DOC_ para PDFs. Se dois arquivos caem no mesmo segundo, o próximo avança 1 s — os nomes nunca colidem, nem no ZIP.',
+  },
+  {
+    q: 'O que o ExifTool adiciona à limpeza?',
+    a: 'A limpeza em bytes remove EXIF/XMP/GPS e tags de contêiner rapidamente no navegador. Quando a API local está no ar com ExifTool 13.71, o arquivo limpo passa por exiftool -all=, que apaga também tags graváveis em formatos e fluxos que a limpeza em bytes não alcança. Se o servidor local não estiver rodando, o site continua funcionando só com a limpeza do navegador.',
   },
   {
     q: 'Dá para melhorar a imagem do vídeo e tirar a “cara de IA”?',
-    a: 'Sim. Clique em “Melhorar (anti-IA)” no arquivo de vídeo. Há presets (Natural 1,5×, Anti-IA médio/forte, Só upscale 2×) e sliders de upscale Lanczos (1×, 1,5×, 2×), nitidez (unsharp), redução do aspecto plástico (hqdn3d), grão temporal (noise), contraste, saturação e calor de cor (colorbalance). A prévia aproxima contraste, cor e grão; o encode final roda no ffmpeg.wasm em H.264 CRF 18 e combina com corte, recorte e remoção de marca d’água no mesmo passe. Super-resolução por IA (tipo Real-ESRGAN) não roda no navegador — aqui é upscale Lanczos + realce de textura.',
+    a: 'Sim. Clique em “Melhorar” no arquivo de vídeo. Há presets (Natural 1,5×, Anti-IA médio/forte, Só upscale 2×) e sliders de upscale Lanczos, nitidez (unsharp), redução do aspecto plástico (hqdn3d), grão temporal (noise), contraste, saturação e calor de cor. A prévia aproxima contraste, cor e grão; o encode final roda no ffmpeg.wasm e combina com corte, recorte e marca d’água no mesmo passe.',
   },
   {
     q: 'Como funciona o downloader de YouTube, TikTok, Pinterest e Instagram?',
-    a: 'A aba “Baixar vídeo / foto de redes” conversa com uma API local (server/index.mjs) que usa o yt-dlp para achar o vídeo, a foto ou cada item de um carrossel, e o ffmpeg para juntar áudio+vídeo ou extrair áudio. O arquivo é baixado no seu próprio computador e já sai sem metadados. Rode npm run setup:ytdlp uma vez e depois npm run dev.',
+    a: 'A aba “Baixar de redes” conversa com uma API local (server/index.mjs) que usa o yt-dlp para achar o vídeo, a foto ou cada item de um carrossel, e o ffmpeg para juntar áudio+vídeo ou extrair áudio. O arquivo é baixado no seu próprio computador e já sai sem metadados, com nome de câmera. Rode npm run setup:ytdlp uma vez e depois npm run dev.',
   },
   {
     q: 'Os arquivos baixados pelo downloader já vêm sem metadados?',
-    a: 'Sim. Antes de entregar, o servidor passa imagens por remoção de EXIF/XMP/GPS (JPEG, PNG, WebP, GIF), limpa o contêiner dos vídeos (remove udta, meta, uuid, XMP e zera as datas de criação/modificação em mvhd/tkhd/mdhd) e converte o que precisa. Você pode conferir depois jogando o arquivo na aba de limpeza.',
+    a: 'Sim. Antes de entregar, o servidor passa imagens por remoção de EXIF/XMP/GPS (JPEG, PNG, WebP, GIF), limpa o contêiner dos vídeos (remove udta, meta, uuid, XMP e zera as datas de criação/modificação em mvhd/tkhd/mdhd) e ainda roda exiftool -all= quando disponível. Você pode conferir depois jogando o arquivo na aba de limpeza.',
   },
   {
     q: 'Preciso de cookies para Instagram ou vídeos com login?',
@@ -207,6 +228,7 @@ export function Faq() {
     <section className="block" id="faq">
       <div className="wrap">
         <div className="section-head">
+          <span className="eyebrow">Perguntas frequentes</span>
           <h2>Perguntas frequentes</h2>
           <p>Tudo o que você precisa saber sobre EXIF, privacidade de metadados e como a ferramenta funciona.</p>
         </div>
@@ -227,10 +249,10 @@ export function Footer() {
   return (
     <footer className="site-footer">
       <div className="wrap">
-        <div className="row" style={{ marginBottom: 14 }}>
+        <div className="row footer-top">
           <div className="brand">
             <span className="brand-mark">MZ</span>
-            <span>
+            <span className="brand-text">
               MetaZero
               <small>limpeza local de metadados</small>
             </span>
@@ -241,13 +263,11 @@ export function Footer() {
             <a href="#faq">FAQ</a>
           </div>
         </div>
-        <p style={{ maxWidth: 680, margin: 0 }}>
+        <p className="footer-note">
           Ferramenta gratuita de remoção de EXIF e metadados — todo o processamento é feito localmente no seu
           navegador. Seus arquivos nunca são enviados a nenhum servidor.
         </p>
-        <p style={{ margin: '12px 0 0' }}>
-          © {new Date().getFullYear()} MetaZero · Feito para rodar offline depois do primeiro carregamento.
-        </p>
+        <p className="footer-copy">© {new Date().getFullYear()} MetaZero · feito para rodar offline depois do primeiro carregamento.</p>
       </div>
     </footer>
   );

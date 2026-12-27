@@ -13,7 +13,7 @@ export function onFfmpegProgress(cb: ((p: number) => void) | null) {
   progressCb = cb;
 }
 
-async function boot(): Promise<FFmpeg> {
+function createInstance(): FFmpeg {
   const ff = new FFmpeg();
   ff.on('progress', ({ progress }) => {
     if (progressCb) progressCb(Math.max(0, Math.min(1, progress)));
@@ -21,9 +21,15 @@ async function boot(): Promise<FFmpeg> {
   ff.on('log', ({ message }) => {
     if (import.meta.env.DEV) console.debug('[ffmpeg]', message);
   });
+  return ff;
+}
 
-  // ESM core: serve via http (import() dinamico dentro do module worker)
+async function boot(): Promise<FFmpeg> {
+  // ESM core: serve via http (import() dinamico dentro do module worker).
+  // O core multi-thread (@ffmpeg/core-mt) tem deadlock conhecido no Chromium
+  // (issues #772/#883), entao o encode roda no core single-thread com preset rapido.
   const base = new URL('ffmpeg/', document.baseURI).href;
+  const ff = createInstance();
   await ff.load({
     coreURL: base + 'ffmpeg-core.js',
     wasmURL: base + 'ffmpeg-core.wasm',
@@ -271,8 +277,9 @@ export async function processVideo(
     args.push('-fflags', '+bitexact', '-flags:v', '+bitexact', '-flags:a', '+bitexact');
 
     if (reencode) {
-      const crf = hasEnhance ? '18' : mode === 'none' ? '23' : '20';
-      args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf, '-pix_fmt', 'yuv420p');
+      // superfast mantem a qualidade do veryfast aqui e corta ~metade do tempo de encode
+      const crf = hasEnhance ? '18' : mode === 'none' ? '22' : '21';
+      args.push('-c:v', 'libx264', '-preset', 'superfast', '-crf', crf, '-pix_fmt', 'yuv420p');
       args.push('-c:a', 'aac', '-b:a', '160k');
     } else {
       args.push('-c', 'copy');
@@ -333,6 +340,6 @@ export async function extractVideoFrame(file: File, time: number): Promise<Blob>
   }
 }
 
-export async function isFfmpegReady(): Promise<boolean> {
+export function isFfmpegReady(): boolean {
   return instance !== null;
 }
