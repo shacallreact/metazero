@@ -16,6 +16,7 @@ const THRESHOLD = 6; // diferenca minima de luminancia (0..255) para marcar um p
 const MIN_COMPONENT = 3; // descarta ruido isolado
 const MAX_DENSITY = 0.55; // acima disso nao parece texto: melhor cair para delogo
 const DILATE_RADIUS = 2; // cobre o antialias/borda dos tracos
+const SAFE_MARGIN = 3; // px longe da borda: removelogo devolve 255 (magenta no croma) em bordas
 
 export function boxesFromRegions(mark: WatermarkMark, W: number, H: number): MaskBox[] {
   const out: MaskBox[] = [];
@@ -111,46 +112,56 @@ export function luminanceFromRgba(data: Uint8ClampedArray, count: number): Float
   return out;
 }
 
-function contrastMap(lum: Float32Array, w: number, h: number): Float32Array {
+interface PolarityMaps {
+  bright: Float32Array; // tracos mais claros que o fundo local
+  dark: Float32Array; // tracos mais escuros que o fundo local
+}
+
+function contrastMaps(lum: Float32Array, w: number, h: number): PolarityMaps {
   const r = Math.max(2, Math.min(16, Math.round(Math.min(h / 12, w / 40))));
   const opened = grayscaleOpen(lum, w, h, r);
   const closed = grayscaleClose(lum, w, h, r);
-  const out = new Float32Array(lum.length);
+  const bright = new Float32Array(lum.length);
+  const dark = new Float32Array(lum.length);
+  for (let i = 0; i < lum.length; i++) {
+    if (lum[i] > opened[i]) bright[i] = lum[i] - opened[i];
+    if (closed[i] > lum[i]) dark[i] = closed[i] - lum[i];
+  }
+  return { bright, dark };
+}
+
+/** Mediana por pixel entre os quadros amostrados: contraste persistente = marca fixa. */
+function medianContrast(samples: Float32Array[], w: number, h: number): Float32Array {
+  const n = samples.length;
+  const out = new Float32Array(w * h);
+  const vals = new Float32Array(n);
   for (let i = 0; i < out.length; i++) {
-    out[i] = Math.max(lum[i] - opened[i], closed[i] - lum[i]);
+    for (let k = 0; k < n; k++) vals[k] = samples[k][i];
+    vals.sort();
+    out[i] = n % 2 ? vals[n >> 1] : (vals[(n >> 1) - 1] + vals[n >> 1]) / 2;
   }
   return out;
 }
 
-/**
- * Recebe a luminancia do mesmo ROI em varios quadros e devolve a mascara
- * (1 = reconstruir) ja dilatada, ou null quando nao ha texto/letreiro claro.
- */
-export function detectTextMask(
-  lumaSamples: Float32Array[],
-  w: number,
-  h: number,
-): { mask: Uint8Array; pixels: number; density: number } | null {
-  if (!lumaSamples.length || w < 4 || h < 4) return null;
-  const diffs = lumaSamples.map((lum) => contrastMap(lum, w, h));
-  const n = diffs.length;
-  const raw = new Uint8Array(w * h);
-  const vals = new Float32Array(n);
-  let candidates = 0;
+interface PolarityMask {
+  mask: Uint8Array;
+  pixels: number;
+  density: number;
+  kept: number;
+}
 
-  // mediana por pixel entre os quadros: contraste persistente = marca d'agua fixa
+function maskFromContrast(diff: Float32Array, w: number, h: number): PolarityMask | null {
+  const raw = new Uint8Array(w * h);
+  let candidates = 0;
   for (let i = 0; i < raw.length; i++) {
-    for (let k = 0; k < n; k++) vals[k] = diffs[k][i];
-    vals.sort();
-    const med = n % 2 ? vals[n >> 1] : (vals[(n >> 1) - 1] + vals[n >> 1]) / 2;
-    if (med > THRESHOLD) {
+    if (diff[i] > THRESHOLD) {
       raw[i] = 1;
       candidates++;
     }
   }
   if (!candidates) return null;
 
-  // remove componentes minúsculos (ruido) e conta os pixels que ficam
+  // remove componentes minusculos (ruido) e conta os pixels que ficam
   const stack = new Int32Array(raw.length);
   const comp: number[] = [];
   let kept = 0;
@@ -203,7 +214,47 @@ export function detectTextMask(
       pixels++;
     }
   }
-  return { mask, pixels, density };
+  return { mask, pixels, density, kept };
+}
+
+/**
+ * Recebe a luminancia do mesmo ROI em varios quadros e devolve a mascara
+ * (1 = reconstruir) ja dilatada, ou null quando nao ha texto/letreiro claro.
+ * Testa as duas polaridades (texto claro e texto escuro) e fica com a mais
+ * fina: a polaridade oposta a do texto marca o miolo preenchido das letras
+ * (o fechamento morfologico fecha os vaos e vira um bloco).
+ */
+export function detectTextMask(
+  lumaSamples: Float32Array[],
+  w: number,
+  h: number,
+): { mask: Uint8Array; pixels: number; density: number } | null {
+  if (!lumaSamples.length || w < 4 || h < 4) return null;
+  const maps = lumaSamples.map((lum) => contrastMaps(lum, w, h));
+  const bright = maskFromContrast(
+    medianContrast(
+      maps.map((m) => m.bright),
+      w,
+      h,
+    ),
+    w,
+    h,
+  );
+  const dark = maskFromContrast(
+    medianContrast(
+      maps.map((m) => m.dark),
+      w,
+      h,
+    ),
+    w,
+    h,
+  );
+  let best: PolarityMask | null = null;
+  for (const cand of [bright, dark]) {
+    if (!cand) continue;
+    if (!best || cand.kept < best.kept) best = cand;
+  }
+  return best ? { mask: best.mask, pixels: best.pixels, density: best.density } : null;
 }
 
 function seekVideo(video: HTMLVideoElement, t: number): Promise<void> {
@@ -276,10 +327,12 @@ export async function buildWatermarkMask(file: File, mark: WatermarkMark): Promi
       const pad = Math.max(6, Math.round(Math.min(b.w, b.h) * 0.25));
       const det = expandBox(b, pad, W, H);
       const clipAbs = expandBox(b, 3, W, H);
-      const cx0 = Math.max(det.x, clipAbs.x);
-      const cy0 = Math.max(det.y, clipAbs.y);
-      const cx1 = Math.min(det.x + det.w, clipAbs.x + clipAbs.w);
-      const cy1 = Math.min(det.y + det.h, clipAbs.y + clipAbs.h);
+      // longe da borda do quadro: removelogo devolve 255 (magenta no croma) em
+      // pixels mascarados colados na borda, onde o raio de busca nao acha fundo
+      const cx0 = Math.max(det.x, clipAbs.x, SAFE_MARGIN);
+      const cy0 = Math.max(det.y, clipAbs.y, SAFE_MARGIN);
+      const cx1 = Math.min(det.x + det.w, clipAbs.x + clipAbs.w, W - SAFE_MARGIN);
+      const cy1 = Math.min(det.y + det.h, clipAbs.y + clipAbs.h, H - SAFE_MARGIN);
       return {
         det,
         clip: { x: cx0 - det.x, y: cy0 - det.y, w: Math.max(0, cx1 - cx0), h: Math.max(0, cy1 - cy0) },
