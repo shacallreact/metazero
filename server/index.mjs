@@ -77,7 +77,7 @@ app.get('/api/health', async (_req, res) => {
 /* -------------------------------- resolve ------------------------------ */
 
 /** Sites em que o fallback de pagina (og:image) so traria capa/lixo: nao usar. */
-const NO_SCRAPE = /(^|\.)(youtube\.com|youtu\.be|tiktok\.com|twitter\.com|x\.com|facebook\.com|fb\.watch|vimeo\.com)$/i;
+const NO_SCRAPE = /(^|\.)(youtube\.com|youtu\.be|tiktok\.com|twitter\.com|x\.com|facebook\.com|fb\.watch|vimeo\.com|redgifs\.com)$/i;
 
 function withLinks(data, url) {
   const media = data.media.map((entry) => ({

@@ -159,7 +159,14 @@ function fmtLabel(f) {
 
 function bestProgressive(formats) {
   return formats
-    .filter((f) => f.vcodec && f.vcodec !== 'none' && f.acodec && f.acodec !== 'none' && f.ext === 'mp4')
+    .filter((f) => {
+      if (f.ext !== 'mp4') return false;
+      if (f.vcodec === 'none' || f.acodec === 'none') return false;
+      // alguns extractors (RedGifs) devolvem MP4 direto sem codec declarado
+      if (!f.vcodec && !f.acodec && !(f.height > 0)) return false;
+      if (f.protocol && !/^https?$/i.test(f.protocol)) return false;
+      return true;
+    })
     .sort((a, b) => (b.height || 0) - (a.height || 0) || (b.tbr || 0) - (a.tbr || 0))[0];
 }
 

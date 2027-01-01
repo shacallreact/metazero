@@ -206,7 +206,11 @@ const FAQ = [
     a: 'Sim. Clique em “Melhorar” no arquivo de vídeo. Há presets (Natural 1,5×, Anti-IA médio/forte, Só upscale 2×) e sliders de upscale Lanczos, nitidez (unsharp), redução do aspecto plástico (hqdn3d), grão temporal (noise), contraste, saturação e calor de cor. A prévia aproxima contraste, cor e grão; o encode final roda no ffmpeg.wasm e combina com corte, recorte e marca d’água no mesmo passe.',
   },
   {
-    q: 'Como funciona o downloader de YouTube, TikTok, Pinterest e Instagram?',
+    q: 'Dá para baixar vídeo do RedGifs?',
+    a: 'Sim. Cole o link redgifs.com/watch/… (ou /ifr/…) na aba “Baixar de redes”. O yt-dlp extrai o MP4 em HD (até 1080p) ou SD, e o servidor entrega o arquivo já sem metadados, com nome no padrão VID_AAAAMMDD_HHMMSS.',
+  },
+  {
+    q: 'Como funciona o downloader de YouTube, TikTok, Pinterest, Instagram e RedGifs?',
     a: 'A aba “Baixar de redes” conversa com uma API local (server/index.mjs) que usa o yt-dlp para achar o vídeo, a foto ou cada item de um carrossel, e o ffmpeg para juntar áudio+vídeo ou extrair áudio. O arquivo é baixado no seu próprio computador e já sai sem metadados, com nome de câmera. Rode npm run setup:ytdlp uma vez e depois npm run dev.',
   },
   {

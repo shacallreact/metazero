@@ -97,6 +97,7 @@ export function platformOf(url: string): { id: string; name: string } {
   if (/instagram\.com/.test(host)) return { id: 'instagram', name: 'Instagram' };
   if (/twitter\.com|x\.com/.test(host)) return { id: 'x', name: 'X / Twitter' };
   if (/facebook\.com|fb\.watch/.test(host)) return { id: 'facebook', name: 'Facebook' };
+  if (/redgifs\.com/.test(host)) return { id: 'redgifs', name: 'RedGifs' };
   if (/kwai\.|snackvideo\.|likee\./.test(host)) return { id: 'short', name: 'Vídeo curto' };
   return { id: 'other', name: host.replace(/^www\./, '') || 'Link' };
 }

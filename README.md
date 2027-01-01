@@ -42,7 +42,7 @@ Nenhum arquivo é enviado a servidor: leitura, limpeza, corte e ZIP acontecem no
 - **Lote + ZIP**: selecione vários arquivos, limpe tudo de uma vez (Ctrl/Cmd+Enter), baixe individualmente
   ou tudo em um ZIP.
 - **Inspeção**: veja EXIF/GPS/XMP/IPTC/PDF/átomos do MP4 antes de limpar e compare com o resultado depois.
-- **Baixar de redes** (aba separada): cole um link do **YouTube, TikTok, Pinterest, Instagram**, X/Twitter, Facebook
+- **Baixar de redes** (aba separada): cole um link do **YouTube, TikTok, Pinterest, Instagram, RedGifs**, X/Twitter, Facebook
   ou qualquer site suportado pelo `yt-dlp`. Lista vídeos (qualidade até 4K quando o `ffmpeg` está disponível),
   áudio M4A, fotos e carrosséis; baixe item por item ou “Baixar todos”.
   - **Já sai limpo**: antes de entregar, o servidor remove metadados de cada arquivo — EXIF/XMP/GPS em
@@ -85,6 +85,8 @@ sozinha no fim de cada arquivo processado.
   `npm run setup:ytdlp:force` para forçar atualização.
 - O `ffmpeg` do sistema é detectado no `PATH` (usado para juntar áudio+vídeo em qualidade máxima e extrair áudio).
   Sem ele, o downloader usa a melhor faixa progressiva disponível.
+- **RedGifs**: cole o link `redgifs.com/watch/...` ou `/ifr/...` na aba “Baixar de redes”; o `yt-dlp` pega o
+  MP4 direto (HD até 1080p ou SD) e o servidor entrega já sem metadados.
 - **Instagram / conteúdo com login**: exporte cookies do navegador para `cookies.txt` e defina a variável
   `YTDLP_COOKIES` com o caminho antes de rodar `npm run dev` (Windows: `set YTDLP_COOKIES=C:\caminho\cookies.txt`).
 - Endpoints: `GET /api/health`, `POST /api/resolve` (`{ "url": "..." }`), `GET /api/dl?t=<token>`.

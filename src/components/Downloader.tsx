@@ -13,7 +13,7 @@ import {
 import { downloadBlob, formatBytes, formatTime } from '../lib/bytes';
 import { IconLink, IconVideo, IconPhoto, IconAudio, IconDownload, IconZip, IconX } from './Icons';
 
-const PLATFORMS = ['YouTube', 'TikTok', 'Pinterest', 'Instagram', 'X / Twitter', 'Facebook'];
+const PLATFORMS = ['YouTube', 'TikTok', 'Pinterest', 'Instagram', 'X / Twitter', 'Facebook', 'RedGifs'];
 
 function extractUrl(text: string): string | null {
   const m = text.match(/https?:\/\/[^\s<>"']+/i);
@@ -158,7 +158,7 @@ export default function Downloader() {
           </span>
           <h2>Cole o link do vídeo, foto ou post</h2>
           <p>
-            YouTube, TikTok, Pinterest, Instagram e outros sites suportados pelo yt-dlp. O servidor local busca o
+            YouTube, TikTok, Pinterest, Instagram, RedGifs e outros sites suportados pelo yt-dlp. O servidor local busca o
             arquivo, remove os metadados e entrega direto para o seu navegador.
           </p>
         </div>
@@ -195,7 +195,7 @@ export default function Downloader() {
             inputMode="url"
             autoComplete="off"
             spellCheck={false}
-            placeholder="https://www.youtube.com/watch?v=...  ·  https://www.tiktok.com/@.../video/...  ·  https://pin.it/..."
+            placeholder="https://www.youtube.com/watch?v=...  ·  https://www.tiktok.com/@.../video/...  ·  https://www.redgifs.com/watch/..."
             value={url}
             onChange={(e) => {
               setUrl(e.target.value);
@@ -424,6 +424,10 @@ export default function Downloader() {
             <div className="dl-hint">
               <b>Instagram</b>
               <span>Posts e carrosséis públicos (para conteúdo com login, use cookies).</span>
+            </div>
+            <div className="dl-hint">
+              <b>RedGifs</b>
+              <span>Vídeo em MP4 (HD até 1080p ou SD), link watch/ ou ifr/, já sem metadados.</span>
             </div>
           </div>
         )}
