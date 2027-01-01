@@ -254,7 +254,24 @@ export function detectTextMask(
     if (!cand) continue;
     if (!best || cand.kept < best.kept) best = cand;
   }
-  return best ? { mask: best.mask, pixels: best.pixels, density: best.density } : null;
+  if (!best) return null;
+  // Marca d'agua em duas cores (ex.: logo vermelho + @ branco): metade dos tracos
+  // so aparece em uma polaridade. Soma as duas quando a uniao continua fina;
+  // se virar bloco (miolo fechado das letras), fica so com a polaridade mais fina.
+  if (bright && dark) {
+    const union = new Uint8Array(w * h);
+    let unionPx = 0;
+    for (let i = 0; i < union.length; i++) {
+      if (bright.mask[i] || dark.mask[i]) {
+        union[i] = 1;
+        unionPx++;
+      }
+    }
+    if (unionPx / (w * h) <= MAX_DENSITY) {
+      return { mask: union, pixels: unionPx, density: unionPx / (w * h) };
+    }
+  }
+  return { mask: best.mask, pixels: best.pixels, density: best.density };
 }
 
 function seekVideo(video: HTMLVideoElement, t: number): Promise<void> {

@@ -191,6 +191,21 @@ function enhanceChain(e: EnhanceOpts, available: Set<string>): string[] {
   return out;
 }
 
+/** Detecta se o arquivo tem faixa de audio (o core nao tem ffprobe: le o log do -i). */
+async function hasAudioStream(ff: FFmpeg, inputName: string): Promise<boolean> {
+  const lines: string[] = [];
+  const onLog = ({ message }: { message: string }) => lines.push(message);
+  ff.on('log', onLog);
+  try {
+    await ff.exec(['-hide_banner', '-i', inputName]);
+  } catch {
+    /* sem arquivo de saida o exec retorna erro, mas o log lista os streams */
+  } finally {
+    ff.off('log', onLog);
+  }
+  return lines.some((l) => /Stream #\d+:\d+.*: Audio:/.test(l));
+}
+
 export async function processVideo(
   file: File,
   job: VideoJob,
@@ -232,14 +247,22 @@ export async function processVideo(
   const bytes = new Uint8Array(await file.arrayBuffer());
   await ff.writeFile(inputName, bytes);
   if (maskBytes) await ff.writeFile(maskFile, maskBytes);
+  // Video sem faixa de audio (ex.: RedGifs -silent.mp4): gera uma faixa silenciosa
+  // AAC para a saida nunca sair muda e nao quebrar players/editores.
+  const needsSilentAudio = !(await hasAudioStream(ff, inputName));
 
   const build = (mode: WmMode): string[] => {
     const args: string[] = [];
+    const silentInput = ['-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100'];
     if (hasTrim) {
-      args.push('-ss', job.start!.toFixed(3), '-i', inputName, '-t', (job.end! - job.start!).toFixed(3));
+      args.push('-ss', job.start!.toFixed(3), '-i', inputName);
+      if (needsSilentAudio) args.push(...silentInput);
+      args.push('-t', (job.end! - job.start!).toFixed(3));
     } else {
       args.push('-i', inputName);
+      if (needsSilentAudio) args.push(...silentInput);
     }
+    const audioMap = needsSilentAudio ? ['-map', '1:a:0'] : ['-map', '0:a?'];
 
     const vf: string[] = [];
     if (mode === 'removelogo') vf.push(`removelogo=filename=${maskFile}`);
@@ -258,17 +281,16 @@ export async function processVideo(
           `${res.graph};[${res.label}]${enhFilters.join(',')}[vout]`,
           '-map',
           '[vout]',
-          '-map',
-          '0:a?',
+          ...audioMap,
         );
       } else {
-        args.push('-filter_complex', res.graph, '-map', `[${res.label}]`, '-map', '0:a?');
+        args.push('-filter_complex', res.graph, '-map', `[${res.label}]`, ...audioMap);
       }
     } else if (vf.length) {
       args.push('-vf', vf.join(','));
-      args.push('-map', '0:v:0', '-map', '0:a?');
+      args.push('-map', '0:v:0', ...audioMap);
     } else {
-      args.push('-map', '0:v:0', '-map', '0:a?');
+      args.push('-map', '0:v:0', ...audioMap);
     }
 
     args.push('-sn', '-dn');
@@ -281,9 +303,15 @@ export async function processVideo(
       const crf = hasEnhance ? '18' : mode === 'none' ? '22' : '21';
       args.push('-c:v', 'libx264', '-preset', 'superfast', '-crf', crf, '-pix_fmt', 'yuv420p');
       args.push('-c:a', 'aac', '-b:a', '160k');
+    } else if (needsSilentAudio) {
+      // stream copy do video + faixa silenciosa nova
+      args.push('-c:v', 'copy');
+      if (output.endsWith('.webm')) args.push('-c:a', 'libopus', '-b:a', '96k');
+      else args.push('-c:a', 'aac', '-b:a', '128k');
     } else {
       args.push('-c', 'copy');
     }
+    if (needsSilentAudio && !hasTrim) args.push('-shortest');
     if (output.endsWith('.mp4')) args.push('-movflags', '+faststart');
 
     args.push(output);

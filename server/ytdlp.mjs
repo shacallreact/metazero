@@ -157,10 +157,15 @@ function fmtLabel(f) {
   return `${h}${mb}`;
 }
 
+function isSilentFormat(f) {
+  return /-silent\./i.test(f.url || '') || /silent/i.test(`${f.format_id || ''} ${f.format_note || ''}`);
+}
+
 function bestProgressive(formats) {
   return formats
     .filter((f) => {
       if (f.ext !== 'mp4') return false;
+      if (isSilentFormat(f)) return false;
       if (f.vcodec === 'none' || f.acodec === 'none') return false;
       // alguns extractors (RedGifs) devolvem MP4 direto sem codec declarado
       if (!f.vcodec && !f.acodec && !(f.height > 0)) return false;
@@ -183,7 +188,8 @@ function isImageEntry(info) {
 
 function buildItems(info, ffmpeg) {
   const items = [];
-  const formats = Array.isArray(info.formats) ? info.formats : [];
+  // A variante "-silent.mp4" do RedGifs vem sem audio e com marca d'agua: nunca usar.
+  const formats = (Array.isArray(info.formats) ? info.formats : []).filter((f) => !isSilentFormat(f));
 
   if (isImageEntry(info)) {
     items.push({
@@ -370,6 +376,59 @@ export function disposition(filename) {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
 }
 
+const AUDIO_VIDEO_EXT = new Set(['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi', 'ts', '3gp', 'flv']);
+
+async function hasAudioTrack(file) {
+  try {
+    const { code, stdout } = await run(
+      'ffprobe',
+      ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file],
+      { timeout: 20000 },
+    );
+    if (code !== 0) return true; // sem ffprobe legivel: nao mexe no arquivo
+    return stdout.trim().length > 0;
+  } catch {
+    return true;
+  }
+}
+
+/** Se o video baixado nao tiver audio, acrescenta uma faixa silenciosa (video copiado). */
+async function ensureAudioTrack(file, ext) {
+  if (!AUDIO_VIDEO_EXT.has(ext)) return false;
+  if (await hasAudioTrack(file)) return false;
+  const tmp = file.replace(/(\.[a-z0-9]+)$/i, '.audio$1');
+  const isMp4 = ext === 'mp4' || ext === 'mov' || ext === 'm4v';
+  const audioCodec = ext === 'webm' ? ['-c:a', 'libopus', '-b:a', '96k'] : ['-c:a', 'aac', '-b:a', '128k'];
+  const args = [
+    '-y',
+    '-v',
+    'error',
+    '-i',
+    file,
+    '-f',
+    'lavfi',
+    '-i',
+    'anullsrc=channel_layout=stereo:sample_rate=44100',
+    '-map',
+    '0:v:0',
+    '-map',
+    '1:a:0',
+    '-c:v',
+    'copy',
+    ...audioCodec,
+    '-shortest',
+    ...(isMp4 ? ['-movflags', '+faststart'] : []),
+    tmp,
+  ];
+  const res = await run('ffmpeg', args, { timeout: 120000 });
+  if (res.code !== 0) {
+    await fsp.rm(tmp, { force: true }).catch(() => {});
+    return false;
+  }
+  await fsp.rename(tmp, file);
+  return true;
+}
+
 /** Baixa via yt-dlp para uma pasta temporaria e devolve o caminho final. */
 export async function grabToTemp(url, format, suggestedName) {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'metazero-'));
@@ -403,6 +462,13 @@ export async function grabToTemp(url, format, suggestedName) {
   }
   const file = path.join(dir, files[0]);
   const ext = path.extname(files[0]).slice(1).toLowerCase() || 'bin';
+
+  // Video sem faixa de audio (ex.: versao silenciosa do RedGifs) ganha audio silencioso.
+  try {
+    await ensureAudioTrack(file, ext);
+  } catch {
+    /* mantem o arquivo como veio */
+  }
 
   // Limpeza automatica: entrega o arquivo ja sem metadados (em bytes + exiftool).
   let cleaned = false;

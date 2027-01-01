@@ -427,7 +427,7 @@ export default function Downloader() {
             </div>
             <div className="dl-hint">
               <b>RedGifs</b>
-              <span>Vídeo em MP4 (HD até 1080p ou SD), link watch/ ou ifr/, já sem metadados.</span>
+              <span>Vídeo em MP4 (HD até 1080p ou SD), link watch/ ou ifr/: já vem com áudio e sem marca d’água.</span>
             </div>
           </div>
         )}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Entry, WatermarkMark, WatermarkRegion } from '../lib/types';
-import { sameRegion, runningHubRegion } from '../lib/watermarkPresets';
+import { sameRegion, runningHubRegion, redgifsRegion } from '../lib/watermarkPresets';
 import { IconX, IconTarget, IconTrash, IconBolt } from './Icons';
 
 interface Props {
@@ -166,6 +166,12 @@ export default function WatermarkModal({ entry, onClose, onApply, onClear }: Pro
     setRegions((rs) => (rs.some((r) => sameRegion(r, region)) ? rs : [...rs, region]));
   };
 
+  const addRedgifs = () => {
+    if (!dims) return;
+    const region = redgifsRegion();
+    setRegions((rs) => (rs.some((r) => sameRegion(r, region)) ? rs : [...rs, region]));
+  };
+
   const pxLabel = useMemo(() => {
     return (r: WatermarkRegion) => {
       if (!dims) return '';
@@ -272,6 +278,15 @@ export default function WatermarkModal({ entry, onClose, onApply, onClear }: Pro
             >
               <IconBolt size={13} /> RunningHub AI
             </button>
+            <button
+              type="button"
+              className="btn sm accent"
+              onClick={addRedgifs}
+              disabled={!dims}
+              title="Marca o letreiro RedGifs (@usuario) no canto superior esquerdo"
+            >
+              <IconBolt size={13} /> RedGifs
+            </button>
             <button type="button" className="btn sm ghost" onClick={() => setRegions((rs) => [...rs, makeCorner('tl')])}>
               Topo esquerdo
             </button>
@@ -316,7 +331,8 @@ export default function WatermarkModal({ entry, onClose, onApply, onClear }: Pro
 
           <div className="banner wm-note">
             A remoção exige reencode do vídeo (H.264) — diferente do corte simples, não é stream copy. O resultado já
-            sai com os metadados zerados e pode ser combinado com o corte no mesmo processamento.
+            sai com os metadados zerados, sempre com faixa de áudio (silenciosa quando o original não tem) e pode ser
+            combinado com o corte no mesmo processamento.
           </div>
         </div>
 
